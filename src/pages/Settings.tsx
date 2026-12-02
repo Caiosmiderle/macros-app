@@ -11,6 +11,8 @@ import { todayISO } from '../domain/dates';
 import { fmt } from '../lib/format';
 import { Badge, BottomSheet, Button, Card, CardTitle, Notice, PageHeader, Select, Tabs, TextInput, useSnackbar } from '../ui';
 import { RestoreFlow } from '../components/RestoreFlow';
+import { CustomFoodsCard } from '../features/diary/CustomFoodsCard';
+import { MealsEditor } from '../features/diary/MealsEditor';
 
 const MODEL_PRESETS = [
   { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (padrão, mais barato)' },
@@ -25,6 +27,8 @@ export function Settings() {
     <>
       <PageHeader title="Configurações" action={<Button variant="secondary" icon={ChevronLeft} aria-label="Voltar" onClick={() => navigate('/perfil')} />} />
       <ApiKeyCard />
+      <MealsEditor />
+      <CustomFoodsCard />
       <ModelCard />
       <AppearanceCard />
       <BackupCard />

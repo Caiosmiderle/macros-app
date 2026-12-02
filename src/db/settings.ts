@@ -1,5 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
+import { MealSchema, type Meal } from './schemas';
+import { z } from 'zod';
 
 export type TextSize = 'small' | 'normal' | 'large';
 
@@ -7,19 +9,43 @@ export interface SettingsShape {
   model: string;
   lastBackupAt: string | null;
   textSize: TextSize;
+  meals: Meal[];
 }
 
 export const DEFAULT_MODEL = 'claude-haiku-5-5';
+
+/** Refeições padrão (genéricas; editáveis em Configurações). */
+export const DEFAULT_MEALS: Meal[] = [
+  { id: 'cafe', name: 'Café da manhã', time: '07:00' },
+  { id: 'almoco', name: 'Almoço', time: '12:00' },
+  { id: 'lanche', name: 'Lanche', time: '16:00' },
+  { id: 'jantar', name: 'Jantar', time: '19:00' },
+  { id: 'ceia', name: 'Ceia', time: '21:30' },
+];
 
 export const SETTING_DEFAULTS: SettingsShape = {
   model: DEFAULT_MODEL,
   lastBackupAt: null,
   textSize: 'normal',
+  meals: DEFAULT_MEALS,
 };
+
+/** Valida o valor salvo; se estiver corrompido, volta ao padrão. */
+function clean<K extends keyof SettingsShape>(key: K, value: unknown): SettingsShape[K] {
+  if (key === 'meals') {
+    const r = z.array(MealSchema).min(1).safeParse(value);
+    return (r.success ? sortMeals(r.data) : DEFAULT_MEALS) as SettingsShape[K];
+  }
+  return value as SettingsShape[K];
+}
+
+export function sortMeals(meals: Meal[]): Meal[] {
+  return [...meals].sort((a, b) => a.time.localeCompare(b.time) || a.name.localeCompare(b.name));
+}
 
 export async function getSetting<K extends keyof SettingsShape>(key: K): Promise<SettingsShape[K]> {
   const row = await db.settings.get(key);
-  return (row ? row.value : SETTING_DEFAULTS[key]) as SettingsShape[K];
+  return row ? clean(key, row.value) : SETTING_DEFAULTS[key];
 }
 
 export async function setSetting<K extends keyof SettingsShape>(key: K, value: SettingsShape[K]): Promise<void> {
@@ -30,7 +56,7 @@ export async function setSetting<K extends keyof SettingsShape>(key: K, value: S
 export function useSetting<K extends keyof SettingsShape>(key: K): SettingsShape[K] {
   const v = useLiveQuery(async () => {
     const row = await db.settings.get(key);
-    return { value: (row ? row.value : SETTING_DEFAULTS[key]) as SettingsShape[K] };
+    return { value: row ? clean(key, row.value) : SETTING_DEFAULTS[key] };
   }, [key]);
   return v ? v.value : SETTING_DEFAULTS[key];
 }

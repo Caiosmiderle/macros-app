@@ -30,11 +30,15 @@ export function normalize(s: string): string {
 
 /** Todos os termos precisam aparecer; começo de palavra e nome curto pontuam melhor. */
 export function searchFoods(foods: TacoFood[], query: string, limit = 30): TacoFood[] {
+  return rankByTerms(foods, (f) => f.n, query, limit);
+}
+
+export function rankByTerms<T>(items: T[], nameOf: (x: T) => string, query: string, limit = 30): T[] {
   const terms = normalize(query).split(/\s+/).filter(Boolean);
   if (!terms.length) return [];
-  const scored: { f: TacoFood; score: number }[] = [];
-  for (const f of foods) {
-    const name = normalize(f.n);
+  const scored: { f: T; score: number }[] = [];
+  for (const f of items) {
+    const name = normalize(nameOf(f));
     let score = 0;
     let ok = true;
     for (const t of terms) {

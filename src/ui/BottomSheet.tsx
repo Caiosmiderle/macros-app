@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { Button } from './Button';
+import { useSnackbar } from './Snackbar';
 
 interface Props {
   open: boolean;
@@ -16,20 +17,25 @@ interface Props {
 
 export function BottomSheet({ open, title, onClose, children, footer, auto }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const { dismiss } = useSnackbar();
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
+    dismiss(); // um aviso antigo não deve cobrir a sheet recém-aberta
     ref.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') closeRef.current();
     };
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
       prev?.focus?.();
     };
-  }, [open, onClose]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   if (!open) return null;
   return createPortal(

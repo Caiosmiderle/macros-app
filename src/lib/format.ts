@@ -39,3 +39,11 @@ export function formatDateShort(iso: string): string {
     new Date(y, m - 1, d),
   );
 }
+
+const trimCache = new Map<number, Intl.NumberFormat>();
+/** Até `maxDecimals` casas, sem zeros inúteis: 175 → "175", 12.5 → "12,5". */
+export function fmtTrim(n: number, maxDecimals = 1): string {
+  let x = trimCache.get(maxDecimals);
+  if (!x) trimCache.set(maxDecimals, (x = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: maxDecimals })));
+  return x.format(n);
+}

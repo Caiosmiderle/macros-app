@@ -198,3 +198,89 @@
 .spacer-top {
   margin-top: var(--s-2);
 }
+
+/* ---------- Diário ---------- */
+.list-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--s-2) 0;
+  text-align: left;
+  border-bottom: 1px solid var(--c-border);
+  border-radius: 0;
+}
+.list-btn:last-child {
+  border-bottom: 0;
+}
+.list-btn:active {
+  background: var(--c-accent-soft);
+}
+.clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.meal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.meal-head__name {
+  font-size: var(--fs-20);
+  font-weight: var(--fw-semibold);
+}
+.meal-macros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-3);
+  font-size: var(--fs-14);
+  color: var(--c-text-2);
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.stepper__value {
+  flex: 1;
+  text-align: center;
+  font-size: var(--fs-20);
+  font-weight: var(--fw-semibold);
+}
+.preview {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-button);
+  background: var(--c-card);
+  text-align: center;
+}
+.preview__label {
+  font-size: var(--fs-12);
+  color: var(--c-text-2);
+}
+.preview__value {
+  font-size: var(--fs-16);
+  font-weight: var(--fw-semibold);
+}
+.week-row {
+  display: grid;
+  grid-template-columns: 3.2em 1fr auto;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--tap);
+}
+.week-row__day {
+  font-size: var(--fs-14);
+  font-weight: var(--fw-medium);
+}
+.spacer-top-label {
+  margin-top: calc(var(--fs-14) * 1.4 + var(--s-1));
+}

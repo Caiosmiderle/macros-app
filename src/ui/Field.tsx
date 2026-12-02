@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { parseNumber } from '../lib/format';
 import { Icon } from './Icon';
@@ -62,10 +62,12 @@ const toText = (n: number | null) => (n == null ? '' : String(n).replace('.', ',
 export function NumberInput({ label, value, onChange, unit, hint, error, placeholder }: NumProps) {
   const id = useId();
   const [text, setText] = useState(toText(value));
-  useEffect(() => {
+  const [seen, setSeen] = useState(value);
+  // Sincroniza o texto durante o render (sem quadro intermediário desatualizado) quando o valor muda por fora.
+  if (value !== seen) {
+    setSeen(value);
     if (parseNumber(text) !== value) setText(toText(value));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
+  }
   return (
     <Field label={label} hint={hint} error={error} htmlFor={id}>
       <div className="input-wrap">

@@ -60,3 +60,14 @@ export function sumMacros(list: Macros[]): Macros {
 export function hasCoreMacros(food: Per100g): boolean {
   return food.k != null && food.p != null && food.f != null && food.c != null;
 }
+
+/**
+ * Confere se as kcal do rótulo batem com os macros (4·P + 4·C + 9·G, ±20%).
+ * Devolve null se bate (ou se faltam dados); senão, as kcal calculadas.
+ */
+export function macroKcalMismatch(v: { k: number; p: number; c: number; f: number }): number | null {
+  const calc = 4 * v.p + 4 * v.c + 9 * v.f;
+  if (v.k <= 0 && calc <= 0) return null;
+  const base = Math.max(v.k, calc, 1);
+  return Math.abs(calc - v.k) / base > 0.2 ? calc : null;
+}

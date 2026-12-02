@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router-dom';
 import { NavBar } from '../ui';
 import { BackupReminder } from './BackupReminder';
+import { ErrorBoundary } from './ErrorBoundary';
 
 export function Shell() {
   return (
@@ -8,7 +9,9 @@ export function Shell() {
       <main className="shell__main">
         <div className="screen">
           <BackupReminder />
-          <Outlet />
+          <ErrorBoundary>
+            <Outlet />
+          </ErrorBoundary>
         </div>
       </main>
       <NavBar />

@@ -1,17 +1,41 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, NotebookPen, UserRound } from 'lucide-react';
+import { ChevronLeft, ChevronRight, UserRound } from 'lucide-react';
+import { setDayComplete } from '../db/diaryRepo';
+import type { DiaryEntry, Meal } from '../db/schemas';
 import { addDays, todayISO } from '../domain/dates';
+import { dayTotals, remaining } from '../domain/diary';
+import { fiberTarget, waterTarget } from '../domain/targets';
 import { formatDateLong, fmt } from '../lib/format';
 import { useProfileData } from '../lib/useProfileData';
-import { Bar, Button, Card, EmptyState, Ring } from '../ui';
+import { Bar, Button, Card, Chip, EmptyState, Notice, Ring, Tabs } from '../ui';
+import { AddFoodSheet } from '../features/diary/AddFoodSheet';
+import { EntryEditSheet } from '../features/diary/EntryEditSheet';
+import { MealCard } from '../features/diary/MealCard';
+import { useDay, useMeals } from '../features/diary/useDiary';
+import { WaterCard } from '../features/diary/WaterCard';
+import { WeekView } from '../features/diary/WeekView';
+
+type View = 'day' | 'week';
 
 export function Today() {
   const [day, setDay] = useState(todayISO());
-  const { loading, calc } = useProfileData();
+  const [view, setView] = useState<View>('day');
+  const [addTo, setAddTo] = useState<Meal | null>(null);
+  const [editing, setEditing] = useState<DiaryEntry | null>(null);
+  const { loading, profile, calc } = useProfileData();
+  const data = useDay(day);
+  const meals = useMeals();
   const navigate = useNavigate();
   const isToday = day === todayISO();
   const label = formatDateLong(day);
+
+  const entries = data?.entries ?? [];
+  const eaten = dayTotals(entries);
+  const target = calc ? { kcal: calc.pace.target, proteinG: calc.macros.proteinG, carbG: calc.macros.carbG, fatG: calc.macros.fatG } : null;
+  const left = target ? remaining(target, eaten) : null;
+  const known = new Set(meals.map((m) => m.id));
+  const orphans = entries.filter((e) => !known.has(e.mealId));
 
   return (
     <>
@@ -24,55 +48,94 @@ export function Today() {
         <Button variant="ghost" icon={ChevronRight} aria-label="Próximo dia" onClick={() => setDay(addDays(day, 1))} />
       </div>
 
-      {!loading && !calc && (
-        <Card>
-          <EmptyState
-            icon={UserRound}
-            title="Comece pelo seu perfil"
-            text="Informe seus dados para calcular a meta de kcal e macros do dia."
-            action={
-              <Button variant="primary" size="lg" onClick={() => navigate('/perfil')}>
-                Abrir perfil
-              </Button>
-            }
-          />
-        </Card>
-      )}
+      <Tabs<View>
+        ariaLabel="Visão"
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'day', label: 'Dia' },
+          { value: 'week', label: 'Semana' },
+        ]}
+      />
 
-      {calc && (
+      {view === 'week' && <WeekView endDate={day} target={target ? { kcal: target.kcal, proteinG: target.proteinG } : null} />}
+
+      {view === 'day' && (
         <>
-          <Card>
-            <div className="stack stack--loose">
-              <Ring value={0} max={calc.pace.target} ariaLabel={`Meta de ${fmt(calc.pace.target)} kcal`}>
-                <span className="big-num num">{fmt(calc.pace.target)}</span>
-                <span className="muted">kcal restantes</span>
-              </Ring>
-              <div className="grid-2">
-                <div className="macro-stat">
-                  <span className="macro-stat__name">Meta</span>
-                  <span className="strong num">{fmt(calc.pace.target)} kcal</span>
+          {!loading && !profile && (
+            <Card>
+              <EmptyState
+                icon={UserRound}
+                title="Defina seu perfil"
+                text="Com ele o diário mostra metas de kcal e macros. Você já pode registrar refeições."
+                action={
+                  <Button variant="primary" size="lg" onClick={() => navigate('/perfil')}>
+                    Abrir perfil
+                  </Button>
+                }
+              />
+            </Card>
+          )}
+
+          {target && left && (
+            <Card>
+              <div className="stack stack--loose">
+                <Ring value={eaten.kcal} max={target.kcal} ariaLabel={`${fmt(eaten.kcal)} de ${fmt(target.kcal)} kcal`}>
+                  <span className="big-num num">{fmt(Math.abs(left.kcal))}</span>
+                  <span className="muted">{left.kcal >= 0 ? 'kcal restantes' : 'kcal acima da meta'}</span>
+                </Ring>
+                <div className="grid-2">
+                  <div className="macro-stat">
+                    <span className="macro-stat__name">Meta</span>
+                    <span className="strong num">{fmt(target.kcal)} kcal</span>
+                  </div>
+                  <div className="macro-stat">
+                    <span className="macro-stat__name">Comido</span>
+                    <span className="strong num">{fmt(eaten.kcal)} kcal</span>
+                  </div>
                 </div>
-                <div className="macro-stat">
-                  <span className="macro-stat__name">Comido</span>
-                  <span className="strong num">0 kcal</span>
+                <div className="stack">
+                  <Bar kind="protein" label="Proteína" value={eaten.proteinG} max={target.proteinG} />
+                  <Bar kind="carb" label="Carboidrato" value={eaten.carbG} max={target.carbG} />
+                  <Bar kind="fat" label="Gordura" value={eaten.fatG} max={target.fatG} />
+                  <Bar kind="fiber" label="Fibra" value={eaten.fiberG} max={fiberTarget(target.kcal)} />
+                </div>
+                {eaten.missing.length > 0 && <Notice tone="warn">Algum alimento não tem dado de {eaten.missing.join(', ')}. O total pode estar um pouco abaixo do real.</Notice>}
+                <div className="row row--spread">
+                  <Chip selected={!!data?.complete} onClick={() => void setDayComplete(day, !data?.complete)}>
+                    {data?.complete ? 'Dia completo' : 'Marcar dia como completo'}
+                  </Chip>
+                  <span className="muted">usado no gasto real</span>
                 </div>
               </div>
-              <div className="stack">
-                <Bar kind="protein" label="Proteína" value={0} max={calc.macros.proteinG} />
-                <Bar kind="carb" label="Carboidrato" value={0} max={calc.macros.carbG} />
-                <Bar kind="fat" label="Gordura" value={0} max={calc.macros.fatG} />
-              </div>
-            </div>
-          </Card>
-          <Card>
-            <EmptyState
-              icon={NotebookPen}
-              title="Diário em breve"
-              text="Marcar refeições e adicionar alimentos chega na próxima fase. As metas acima já vêm do seu perfil."
+            </Card>
+          )}
+
+          {!target && entries.length > 0 && (
+            <Card>
+              <p className="muted">Comido no dia</p>
+              <p className="big-num num">{fmt(eaten.kcal)}<span className="muted"> kcal</span></p>
+            </Card>
+          )}
+
+          {meals.map((m) => (
+            <MealCard
+              key={m.id}
+              title={m.name}
+              time={m.time}
+              entries={entries.filter((e) => e.mealId === m.id)}
+              onAdd={() => setAddTo(m)}
+              onEdit={setEditing}
             />
-          </Card>
+          ))}
+          {orphans.length > 0 && <MealCard title="Outras refeições" entries={orphans} onEdit={setEditing} />}
+
+          <WaterCard date={day} ml={data?.waterMl ?? 0} target={profile ? waterTarget(profile.weightKg) : 2500} />
         </>
       )}
+
+      <AddFoodSheet meal={addTo} date={day} onClose={() => setAddTo(null)} />
+      <EntryEditSheet entry={editing} meals={meals} onClose={() => setEditing(null)} />
     </>
   );
 }

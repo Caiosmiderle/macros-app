@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { BodyComp, CustomFood, Profile, Secret, Setting, Weight, Workout } from './schemas';
+import type { BodyComp, CustomFood, DayMeta, DiaryEntry, Favorite, Profile, Recipe, Secret, Setting, Water, Weight, Workout } from './schemas';
 
 export class MacrosDB extends Dexie {
   profile!: EntityTable<Profile, 'id'>;
@@ -8,6 +8,11 @@ export class MacrosDB extends Dexie {
   bodyComps!: EntityTable<BodyComp, 'id'>;
   workouts!: EntityTable<Workout, 'id'>;
   customFoods!: EntityTable<CustomFood, 'id'>;
+  diary!: EntityTable<DiaryEntry, 'id'>;
+  water!: EntityTable<Water, 'date'>;
+  days!: EntityTable<DayMeta, 'date'>;
+  favorites!: EntityTable<Favorite, 'key'>;
+  recipes!: EntityTable<Recipe, 'id'>;
   /** Segredos locais (chave da IA). Fora do backup. */
   secrets!: EntityTable<Secret, 'key'>;
 
@@ -21,6 +26,14 @@ export class MacrosDB extends Dexie {
       workouts: '++id, date',
       customFoods: '++id, name',
       secrets: 'key',
+    });
+    // v2: diário, água, dia completo, favoritos e receitas (as tabelas da v1 não mudam).
+    this.version(2).stores({
+      diary: '++id, date, mealId, key',
+      water: 'date',
+      days: 'date',
+      favorites: 'key',
+      recipes: '++id, name',
     });
   }
 }

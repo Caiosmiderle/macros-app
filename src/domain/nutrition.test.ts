@@ -30,3 +30,17 @@ describe('macros por quantidade', () => {
     expect(hasCoreMacros({ ...arroz, c: null })).toBe(false);
   });
 });
+
+import { macroKcalMismatch } from './nutrition';
+
+describe('conferência do rótulo', () => {
+  it('rótulo coerente → null', () => {
+    expect(macroKcalMismatch({ k: 130, p: 2.5, c: 28, f: 0.2 })).toBeNull();
+  });
+  it('kcal muito diferentes dos macros → devolve as kcal calculadas', () => {
+    expect(macroKcalMismatch({ k: 500, p: 10, c: 10, f: 1 })).toBeCloseTo(89, 5);
+  });
+  it('tudo zero (ex.: água) → null', () => {
+    expect(macroKcalMismatch({ k: 0, p: 0, c: 0, f: 0 })).toBeNull();
+  });
+});

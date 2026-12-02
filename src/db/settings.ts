@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { MealSchema, type Meal } from './schemas';
+import type { Restrictions } from '../plan/substitution';
 import { z } from 'zod';
 
 export type TextSize = 'small' | 'normal' | 'large';
@@ -12,6 +13,8 @@ export interface SettingsShape {
   meals: Meal[];
   /** Plano ativo (id da tabela plans). */
   activePlanId: number | null;
+  /** Filtros das opções CALCULADAS de substituição (as prescritas nunca são filtradas). */
+  restrictions: Restrictions;
 }
 
 export const DEFAULT_MODEL = 'claude-haiku-5-5';
@@ -31,6 +34,7 @@ export const SETTING_DEFAULTS: SettingsShape = {
   textSize: 'normal',
   meals: DEFAULT_MEALS,
   activePlanId: null,
+  restrictions: { noLactose: true, noGluten: false, noRedMeat: false },
 };
 
 /** Valida o valor salvo; se estiver corrompido, volta ao padrão. */
@@ -38,6 +42,10 @@ function clean<K extends keyof SettingsShape>(key: K, value: unknown): SettingsS
   if (key === 'meals') {
     const r = z.array(MealSchema).min(1).safeParse(value);
     return (r.success ? sortMeals(r.data) : DEFAULT_MEALS) as SettingsShape[K];
+  }
+  if (key === 'restrictions') {
+    const r = z.object({ noLactose: z.boolean(), noGluten: z.boolean(), noRedMeat: z.boolean() }).safeParse(value);
+    return (r.success ? r.data : SETTING_DEFAULTS.restrictions) as SettingsShape[K];
   }
   return value as SettingsShape[K];
 }

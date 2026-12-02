@@ -19,7 +19,7 @@ export interface FoodRef {
 
 type HouseholdMap = Record<string, [string, number][]>;
 let householdCache: Promise<HouseholdMap> | null = null;
-const loadHousehold = (): Promise<HouseholdMap> => (householdCache ??= import('./household.json').then((m) => m.default as unknown as HouseholdMap));
+export const loadHousehold = (): Promise<HouseholdMap> => (householdCache ??= import('./household.json').then((m) => m.default as unknown as HouseholdMap));
 
 export function tacoToRef(f: TacoFood, household: HouseholdMap): FoodRef {
   return {

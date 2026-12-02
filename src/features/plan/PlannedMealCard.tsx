@@ -1,15 +1,18 @@
 import { useState } from 'react';
-import { Check, Plus } from 'lucide-react';
-import { eatMeal, resolveDayMeal, setDayOption, uneatMeal } from '../../db/planRepo';
-import type { DayMeal, DiaryEntry, PlanMeal } from '../../db/schemas';
+import { ArrowLeftRight, Check, Plus } from 'lucide-react';
+import { eatMeal, resolveDayMeal, setDayItems, setDayOption, uneatMeal, updatePlan } from '../../db/planRepo';
+import type { DayItem, DayMeal, DiaryEntry, Plan, PlanMeal } from '../../db/schemas';
+import { replaceInDayItems, replaceInPlan } from '../../plan/swapApply';
 import { dayTotals, entryMacros } from '../../domain/diary';
 import { fmt, fmtSigned, fmtTrim } from '../../lib/format';
 import { itemMacros, itemsTotals } from '../../plan/totals';
 import { Badge, Button, Card, Chip, Notice, useSnackbar } from '../../ui';
 import { DayItemSheet } from './DayItemSheet';
 import { RuleSheet } from './RuleSheet';
+import { SubstituteSheet, type SwapScope } from './SubstituteSheet';
 
 interface Props {
+  plan: Plan;
   meal: PlanMeal;
   date: string;
   dm: DayMeal | undefined;
@@ -20,17 +23,40 @@ interface Props {
 }
 
 /** Refeição do plano no Hoje: opção do dia em 1 toque, itens, "Comi" e planejado × registrado sempre visíveis. */
-export function PlannedMealCard({ meal, date, dm, entries, onAdd, onEditEntry }: Props) {
+export function PlannedMealCard({ plan, meal, date, dm, entries, onAdd, onEditEntry }: Props) {
   const r = resolveDayMeal(meal, dm);
   const snack = useSnackbar();
   const [editItem, setEditItem] = useState<string | null>(null);
   const [rule, setRule] = useState<string | null>(null);
+  const [swapItem, setSwapItem] = useState<DayItem | null>(null);
 
   const planned = itemsTotals(r.items);
   const logged = dayTotals(entries);
   const extras = entries.filter((e) => e.source !== 'plan');
   const applicable = meal.rules.filter((x) => x.removeItemIds.some((id) => r.items.some((i) => i.itemId === id)));
   const delta = logged.kcal - planned.kcal;
+
+  async function swap(swapped: DayItem, scope: SwapScope) {
+    if (!swapItem) return;
+    const id = swapItem.itemId;
+    const prevItems = dm?.items ?? null;
+    const was = swapItem.name;
+    if (scope === 'day') {
+      await setDayItems(date, meal, r.optionId, replaceInDayItems(r.items, id, swapped));
+    } else {
+      await updatePlan(replaceInPlan(plan, meal.id, r.optionId, id, swapped));
+      if (dm?.items) await setDayItems(date, meal, r.optionId, replaceInDayItems(dm.items, id, swapped));
+    }
+    snack.show({
+      message: `Trocado: ${was} → ${swapped.name}`,
+      actionLabel: 'Desfazer',
+      duration: 6000,
+      onAction: () => {
+        if (scope === 'always') void updatePlan(plan);
+        void setDayItems(date, meal, r.optionId, prevItems);
+      },
+    });
+  }
 
   async function toggleEaten() {
     if (r.eaten) {
@@ -73,7 +99,8 @@ export function PlannedMealCard({ meal, date, dm, entries, onAdd, onEditEntry }:
             const m = itemMacros(it);
             const canEdit = !r.eaten && !it.free && it.grams != null;
             return (
-              <button type="button" key={it.itemId} className="list-btn" disabled={!canEdit} onClick={() => setEditItem(it.itemId)} aria-label={`Ajustar ${it.name} só hoje`}>
+              <div className="list-item" key={it.itemId}>
+              <button type="button" className="list-btn grow" disabled={!canEdit} onClick={() => setEditItem(it.itemId)} aria-label={`Ajustar ${it.name} só hoje`}>
                 <div className="grow">
                   <p className="strong clamp-2">{it.name}</p>
                   <p className="muted num clamp-2">
@@ -85,6 +112,8 @@ export function PlannedMealCard({ meal, date, dm, entries, onAdd, onEditEntry }:
                 </div>
                 <p className="strong num">{it.free ? '' : `${fmt(m.kcal)} kcal`}</p>
               </button>
+              <Button variant="quiet" icon={ArrowLeftRight} aria-label={`Substituir ${it.name}`} disabled={!canEdit} onClick={() => setSwapItem(it)} />
+              </div>
             );
           })}
         </div>
@@ -133,6 +162,7 @@ export function PlannedMealCard({ meal, date, dm, entries, onAdd, onEditEntry }:
         </Button>
       </div>
 
+      <SubstituteSheet item={swapItem} defaultScope="day" allowDay allowAlways={!swapItem?.extra} onSwap={(s, scope) => swap(s as DayItem, scope)} onClose={() => setSwapItem(null)} />
       <DayItemSheet date={date} meal={meal} optionId={r.optionId} items={r.items} adjusted={r.adjusted} itemId={editItem} onClose={() => setEditItem(null)} />
       <RuleSheet
         date={date}

@@ -620,3 +620,57 @@ select.input {
   height: 1px;
   opacity: 0;
 }
+
+/* ---------- Substituição ---------- */
+.opt-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--s-3) var(--s-4);
+  text-align: left;
+  background: var(--c-card);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-card);
+}
+.opt-card:active:not(:disabled) {
+  background: var(--c-accent-soft);
+}
+.opt-card:disabled {
+  opacity: 0.6;
+}
+.opt-card--selected {
+  border-color: var(--c-accent);
+  background: var(--c-accent-soft);
+}
+.diff-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-2);
+}
+.diff-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  padding: 0 var(--s-2);
+  border-radius: var(--r-pill);
+  background: var(--c-bg);
+  border: 1px solid var(--c-border);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-medium);
+}
+.diff-chip--warn {
+  background: var(--c-warn-soft);
+  border-color: var(--c-warn);
+  color: var(--c-warn);
+}
+.card--inset {
+  box-shadow: none;
+  background: var(--c-bg);
+}
+.card--accent {
+  border-color: var(--c-accent);
+  background: var(--c-accent-soft);
+}

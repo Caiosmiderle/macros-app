@@ -136,7 +136,7 @@ export function Today() {
             const pm = plan?.meals.find((x) => x.id === m.id);
             const list = entries.filter((e) => e.mealId === m.id);
             return pm ? (
-              <PlannedMealCard key={m.id} meal={pm} date={day} dm={dayMeals.get(m.id)} entries={list} onAdd={() => setAddTo(m)} onEditEntry={setEditing} />
+              <PlannedMealCard key={m.id} plan={plan!} meal={pm} date={day} dm={dayMeals.get(m.id)} entries={list} onAdd={() => setAddTo(m)} onEditEntry={setEditing} />
             ) : (
               <MealCard key={m.id} title={m.name} time={m.time} entries={list} onAdd={() => setAddTo(m)} onEdit={setEditing} />
             );

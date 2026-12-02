@@ -36,5 +36,5 @@ export function dayTotalFor(plan: Plan, choice: Record<string, string> = default
 }
 
 export function toDayItems(items: PlanItem[]): DayItem[] {
-  return items.map((i) => ({ itemId: i.id, name: i.name, key: i.key, per100g: i.per100g, grams: i.grams, unit: i.unit, qty: i.qty, free: i.free }));
+  return items.map((i) => ({ itemId: i.id, name: i.name, key: i.key, per100g: i.per100g, grams: i.grams, unit: i.unit, qty: i.qty, free: i.free, subs: i.subs }));
 }

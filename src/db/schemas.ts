@@ -222,6 +222,8 @@ export const DayItemSchema = z.object({
   qty: z.string().nullable(),
   free: z.boolean(),
   extra: z.boolean().optional(),
+  /** Lista de substituição do item (a mesma do plano; usada pelo botão Substituir do dia). */
+  subs: z.object({ baseGrams: z.number().positive(), alternatives: z.array(PlanAltSchema).max(80) }).nullable().optional(),
 });
 export type DayItem = z.infer<typeof DayItemSchema>;
 

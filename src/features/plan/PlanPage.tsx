@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ClipboardList, Pencil, Plus, Scale, Star, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, ClipboardList, Pencil, Plus, Scale, Star, Trash2 } from 'lucide-react';
 import { deleteActivePlan, restorePlan, savePlan, updatePlan, useActivePlan } from '../../db/planRepo';
 import { getSetting } from '../../db/settings';
 import { addMeal, addOption, createEmptyPlan } from '../../plan/ops';
@@ -11,6 +11,9 @@ import { planSummaryText } from '../../plan/text';
 import { dayTotalFor, defaultOption, itemMacros, optionTotals } from '../../plan/totals';
 import { Badge, Bar, Button, Card, CardTitle, Chip, Collapsible, CopyButton, EmptyState, HoldButton, Notice, PageHeader, useSnackbar } from '../../ui';
 import { FitSheet, MealEditSheet } from './PlanBuilderSheets';
+import { replaceInPlan } from '../../plan/swapApply';
+import { SubstituteSheet } from './SubstituteSheet';
+import type { PlanItem } from '../../db/schemas';
 import { AddToOptionSheet } from './AddToOptionSheet';
 import { ImportButton } from './ImportButton';
 import { PlanItemSheet } from './PlanItemSheet';
@@ -23,6 +26,7 @@ export function PlanPage() {
   const [adding, setAdding] = useState<{ mealId: string; optionId: string } | null>(null);
   const [mealEdit, setMealEdit] = useState<{ mealId: string; optionId: string } | null>(null);
   const [fitOpen, setFitOpen] = useState(false);
+  const [swapping, setSwapping] = useState<{ mealId: string; optionId: string; item: PlanItem } | null>(null);
   const [focus, setFocus] = useState<Record<string, string>>({});
 
   if (!loading && !plan) {
@@ -108,6 +112,7 @@ export function PlanPage() {
             setFocus((f) => ({ ...f, [m.id]: r.optionId }));
             void optionId;
           }}
+          onSwapItem={(optionId, item) => setSwapping({ mealId: m.id, optionId, item })}
           onEditItem={(optionId, itemId) => setEditing({ mealId: m.id, optionId, itemId })}
           onAddItem={(optionId) => setAdding({ mealId: m.id, optionId })}
         />
@@ -139,6 +144,18 @@ export function PlanPage() {
         </div>
       </Card>
 
+      <SubstituteSheet
+        item={swapping?.item ?? null}
+        defaultScope="always"
+        allowDay={false}
+        onSwap={async (swapped) => {
+          if (!swapping) return;
+          const before = plan;
+          await updatePlan(replaceInPlan(plan, swapping.mealId, swapping.optionId, swapping.item.id, swapped));
+          snack.show({ message: `Trocado: ${swapping.item.name} → ${swapped.name}`, actionLabel: 'Desfazer', duration: 6000, onAction: () => void updatePlan(before) });
+        }}
+        onClose={() => setSwapping(null)}
+      />
       <PlanItemSheet plan={plan} at={editing} onClose={() => setEditing(null)} />
       <AddToOptionSheet plan={plan} at={adding} onClose={() => setAdding(null)} />
       <MealEditSheet plan={plan} at={mealEdit} onClose={() => setMealEdit(null)} onOptionCreated={(mealId, optionId) => setFocus((f) => ({ ...f, [mealId]: optionId }))} />
@@ -153,6 +170,7 @@ function MealPanel({
   focusOption,
   onEditMeal,
   onNewOption,
+  onSwapItem,
   onEditItem,
   onAddItem,
 }: {
@@ -161,6 +179,7 @@ function MealPanel({
   focusOption?: string;
   onEditMeal: (optionId: string) => void;
   onNewOption: (optionId: string) => void;
+  onSwapItem: (optionId: string, item: PlanItem) => void;
   onEditItem: (optionId: string, itemId: string) => void;
   onAddItem: (optionId: string) => void;
 }) {
@@ -208,7 +227,8 @@ function MealPanel({
             {opt.items.map((it) => {
               const m = itemMacros(it);
               return (
-                <button type="button" key={it.id} className="list-btn" onClick={() => onEditItem(opt.id, it.id)} aria-label={`Editar ${it.name}`}>
+                <div className="list-item" key={it.id}>
+                <button type="button" className="list-btn grow" onClick={() => onEditItem(opt.id, it.id)} aria-label={`Editar ${it.name}`}>
                   <div className="grow">
                     <p className="strong clamp-2">{it.name}</p>
                     <p className="muted num clamp-2">
@@ -220,6 +240,8 @@ function MealPanel({
                   </div>
                   <p className="strong num">{it.free ? '' : `${fmt(m.kcal)} kcal`}</p>
                 </button>
+                <Button variant="quiet" icon={ArrowLeftRight} aria-label={`Substituir ${it.name}`} disabled={it.free || it.grams == null} onClick={() => onSwapItem(opt.id, it)} />
+                </div>
               );
             })}
           </div>

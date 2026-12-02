@@ -2,7 +2,7 @@ import { Plus } from 'lucide-react';
 import type { DiaryEntry } from '../../db/schemas';
 import { dayTotals, entryMacros } from '../../domain/diary';
 import { fmt, fmtTrim } from '../../lib/format';
-import { Badge, Button, Card } from '../../ui';
+import { Badge, Button, Card, SwipeRow } from '../../ui';
 
 interface Props {
   title: string;
@@ -10,9 +10,11 @@ interface Props {
   entries: DiaryEntry[];
   onAdd?: () => void;
   onEdit: (e: DiaryEntry) => void;
+  /** Excluir por deslize (atalho; a edição também tem Excluir). */
+  onDelete?: (e: DiaryEntry) => void;
 }
 
-export function MealCard({ title, time, entries, onAdd, onEdit }: Props) {
+export function MealCard({ title, time, entries, onAdd, onEdit, onDelete }: Props) {
   const t = dayTotals(entries);
   return (
     <Card aria-label={title}>
@@ -32,8 +34,8 @@ export function MealCard({ title, time, entries, onAdd, onEdit }: Props) {
           <div>
             {entries.map((e) => {
               const m = entryMacros(e);
-              return (
-                <button type="button" key={e.id} className="list-btn" onClick={() => onEdit(e)} aria-label={`Editar ${e.name}`}>
+              const row = (
+                <button type="button" className="list-btn" onClick={() => onEdit(e)} aria-label={`Editar ${e.name}`}>
                   <div className="grow">
                     <p className="strong clamp-2">{e.name}</p>
                     <p className="muted num">
@@ -44,6 +46,13 @@ export function MealCard({ title, time, entries, onAdd, onEdit }: Props) {
                   </div>
                   <p className="strong num">{fmt(m.kcal)} kcal</p>
                 </button>
+              );
+              return onDelete ? (
+                <SwipeRow key={e.id} actionLabel="Excluir" onAction={() => onDelete(e)}>
+                  {row}
+                </SwipeRow>
+              ) : (
+                <div key={e.id}>{row}</div>
               );
             })}
             <p className="meal-macros num spacer-top">

@@ -18,6 +18,21 @@ describe('macros por quantidade', () => {
     expect(m.proteinG).toBe(0);
     expect(m.missing).toContain('proteína');
   });
+  it('azeite: p e c nulos mas kcal batem com a gordura → não é lacuna', () => {
+    const azeite = { k: 884, p: null, f: 100, c: null, fi: null, na: 0 };
+    const m = macrosFor(azeite, 13);
+    expect(m.missing).toEqual([]);
+    expect(m.kcal).toBeCloseTo(114.92, 2);
+    expect(sumMacros([m, macrosFor(arroz, 100)]).missing).toEqual([]);
+  });
+  it('kcal que os macros conhecidos não explicam continuam sinalizadas', () => {
+    const m = macrosFor({ k: 300, p: null, f: 1, c: 10, fi: null, na: null }, 100);
+    expect(m.missing).toEqual(['proteína']);
+  });
+  it('sem kcal na base, tudo que falta é sinalizado', () => {
+    const m = macrosFor({ k: null, p: null, f: null, c: null, fi: null, na: null }, 100);
+    expect(m.missing).toEqual(['kcal', 'proteína', 'gordura', 'carboidrato']);
+  });
   it('soma de itens preserva sinalizações únicas', () => {
     const a = macrosFor({ ...arroz, p: null }, 100);
     const b = macrosFor({ ...arroz, p: null }, 50);

@@ -76,6 +76,29 @@ export function addItem(plan: Plan, mealId: string, optionId: string, item: Plan
   return mapMeal(plan, mealId, (m) => ({ ...m, options: m.options.map((o) => (o.id === optionId ? { ...o, items: [...o.items, item] } : o)) }));
 }
 
+/** Move `index` por `delta` posições dentro da lista (limitado às pontas). Devolve a mesma lista se nada muda. */
+export function moveInList<T>(list: T[], index: number, delta: number): T[] {
+  const to = Math.max(0, Math.min(list.length - 1, index + delta));
+  if (index < 0 || index >= list.length || to === index) return list;
+  const out = list.slice();
+  const [x] = out.splice(index, 1);
+  out.splice(to, 0, x);
+  return out;
+}
+
+/** Reordena um item dentro da opção (a ordem só muda a leitura; totais não mudam). */
+export function moveItem(plan: Plan, mealId: string, optionId: string, itemId: string, delta: number): Plan {
+  return mapMeal(plan, mealId, (m) => ({
+    ...m,
+    options: m.options.map((o) => (o.id === optionId ? { ...o, items: moveInList(o.items, o.items.findIndex((i) => i.id === itemId), delta) } : o)),
+  }));
+}
+
+/** Reordena uma opção dentro da refeição. A opção padrão é guardada por id, então continua a mesma. */
+export function moveOption(plan: Plan, mealId: string, optionId: string, delta: number): Plan {
+  return mapMeal(plan, mealId, (m) => ({ ...m, options: moveInList(m.options, m.options.findIndex((o) => o.id === optionId), delta) }));
+}
+
 const round = (g: number) => (g < 20 ? Math.round(g) : Math.round(g / 5) * 5);
 
 export interface FitResult {

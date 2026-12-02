@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, UserRound } from 'lucide-react';
-import { setDayComplete } from '../db/diaryRepo';
+import { removeEntry, restoreEntry, setDayComplete } from '../db/diaryRepo';
 import type { DiaryEntry, Meal } from '../db/schemas';
 import { addDays, todayISO } from '../domain/dates';
 import { dayTotals, remaining } from '../domain/diary';
 import { fiberTarget, waterTarget } from '../domain/targets';
 import { formatDateLong, fmt } from '../lib/format';
 import { useProfileData } from '../lib/useProfileData';
-import { AnimatedNumber, Bar, Button, Card, Chip, EmptyState, Notice, Ring, Tabs } from '../ui';
+import { AnimatedNumber, Bar, Button, Card, Chip, EmptyState, Notice, Ring, Tabs, useSnackbar } from '../ui';
 import { resolveDayMeal, useActivePlan, useDayMeals } from '../db/planRepo';
 import { itemsTotals } from '../plan/totals';
 import { PlannedMealCard } from '../features/plan/PlannedMealCard';
@@ -32,6 +32,11 @@ export function Today() {
   const dayMeals = useDayMeals(day);
   const meals = useMeals();
   const navigate = useNavigate();
+  const snack = useSnackbar();
+  async function deleteEntry(e: DiaryEntry) {
+    const removed = await removeEntry(e.id as number);
+    if (removed) snack.show({ message: `${removed.name} removido.`, actionLabel: 'Desfazer', onAction: () => void restoreEntry(removed) });
+  }
   const isToday = day === todayISO();
   const label = formatDateLong(day);
 
@@ -115,11 +120,11 @@ export function Today() {
                   <Bar kind="fiber" label="Fibra" value={eaten.fiberG} max={fiberTarget(target.kcal)} />
                 </div>
                 {eaten.missing.length > 0 && <Notice tone="warn">Algum alimento não tem dado de {eaten.missing.join(', ')}. O total pode estar um pouco abaixo do real.</Notice>}
-                <div className="row row--spread">
+                <div className="stack">
                   <Chip selected={!!data?.complete} onClick={() => void setDayComplete(day, !data?.complete)}>
                     {data?.complete ? 'Dia completo' : 'Marcar dia como completo'}
                   </Chip>
-                  <span className="muted">usado no gasto real</span>
+                  <span className="muted">Só dias completos entram no gasto real estimado.</span>
                 </div>
               </div>
             </Card>
@@ -138,10 +143,10 @@ export function Today() {
             return pm ? (
               <PlannedMealCard key={m.id} plan={plan!} meal={pm} date={day} dm={dayMeals.get(m.id)} entries={list} onAdd={() => setAddTo(m)} onEditEntry={setEditing} />
             ) : (
-              <MealCard key={m.id} title={m.name} time={m.time} entries={list} onAdd={() => setAddTo(m)} onEdit={setEditing} />
+              <MealCard key={m.id} title={m.name} time={m.time} entries={list} onAdd={() => setAddTo(m)} onEdit={setEditing} onDelete={deleteEntry} />
             );
           })}
-          {orphans.length > 0 && <MealCard title="Outras refeições" entries={orphans} onEdit={setEditing} />}
+          {orphans.length > 0 && <MealCard title="Outras refeições" entries={orphans} onEdit={setEditing} onDelete={deleteEntry} />}
 
           <WaterCard date={day} ml={data?.waterMl ?? 0} target={profile ? waterTarget(profile.weightKg) : 2500} />
         </>

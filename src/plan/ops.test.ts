@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanItem } from '../db/schemas';
-import { addItem, addMeal, addOption, createEmptyPlan, fitToKcal, removeMeal, removeOption, renameOption, updateMeal } from './ops';
+import { addItem, addMeal, addOption, createEmptyPlan, fitToKcal, moveInList, moveItem, moveOption, removeMeal, removeOption, renameOption, updateMeal } from './ops';
 import { dayTotalFor } from './totals';
 
 const meals = [
@@ -96,5 +96,41 @@ describe('ajustar quantidades à meta', () => {
     const fit = fitToKcal(p, 800);
     expect(fit.plan.meals[0].options[1].items[0].grams).toBe(100);
     expect(fit.plan.meals[0].options[0].items[0].grams).not.toBe(100);
+  });
+});
+
+describe('reordenar', () => {
+  it('moveInList respeita as pontas e não muta', () => {
+    const a = [1, 2, 3];
+    expect(moveInList(a, 0, 1)).toEqual([2, 1, 3]);
+    expect(moveInList(a, 2, -1)).toEqual([1, 3, 2]);
+    expect(moveInList(a, 0, -1)).toBe(a);
+    expect(moveInList(a, 2, 1)).toBe(a);
+    expect(moveInList(a, 5, 1)).toBe(a);
+    expect(moveInList(a, 0, 9)).toEqual([2, 3, 1]);
+    expect(a).toEqual([1, 2, 3]);
+  });
+  it('moveItem troca a ordem sem mexer nos totais', () => {
+    let p = createEmptyPlan('x', [{ id: 'm1', name: 'Almoço', time: '12:00' }]);
+    const mealId = p.meals[0].id;
+    const optId = p.meals[0].options[0].id;
+    for (const id of ['a', 'b', 'c']) {
+      p = addItem(p, mealId, optId, { id, name: id, grams: 100, unit: 'g', qty: null, free: false, alert: null, per100g: { k: 100, p: 5, f: 1, c: 10, fi: 0, na: 0 } } as unknown as PlanItem);
+    }
+    const before = dayTotalFor(p).kcal;
+    const q = moveItem(p, mealId, optId, 'c', -2);
+    expect(q.meals[0].options[0].items.map((i) => i.id)).toEqual(['c', 'a', 'b']);
+    expect(dayTotalFor(q).kcal).toBe(before);
+    expect(moveItem(p, mealId, optId, 'zzz', 1).meals[0].options[0].items.map((i) => i.id)).toEqual(['a', 'b', 'c']);
+  });
+  it('moveOption mantém a opção padrão por id', () => {
+    let p = createEmptyPlan('x', [{ id: 'm1', name: 'Almoço', time: '12:00' }]);
+    const mealId = p.meals[0].id;
+    const first = p.meals[0].options[0].id;
+    const r = addOption(p, mealId);
+    p = r.plan;
+    const q = moveOption(p, mealId, r.optionId, -1);
+    expect(q.meals[0].options[0].id).toBe(r.optionId);
+    expect(q.meals[0].defaultOptionId).toBe(first);
   });
 });

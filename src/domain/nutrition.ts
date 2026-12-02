@@ -25,9 +25,14 @@ export const ZERO_MACROS: Macros = { kcal: 0, proteinG: 0, fatG: 0, carbG: 0, fi
 export function macrosFor(food: Per100g, grams: number): Macros {
   const r = grams / 100;
   const missing: string[] = [];
+  // Macro nulo na base costuma ser "zero não informado" (azeite: sem proteína nem carboidrato). Se as kcal
+  // conhecidas já são explicadas pelos macros que existem (4P+4C+9G, ±10% ou 5 kcal), o nulo não é lacuna.
+  const explained =
+    food.k != null &&
+    Math.abs(food.k - (4 * (food.p ?? 0) + 4 * (food.c ?? 0) + 9 * (food.f ?? 0))) <= Math.max(5, 0.1 * food.k);
   const val = (v: number | null, name: string) => {
     if (v == null) {
-      missing.push(name);
+      if (!(explained && name !== 'kcal')) missing.push(name);
       return 0;
     }
     return v * r;

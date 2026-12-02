@@ -16,9 +16,9 @@ import { CustomFoodsCard } from '../features/diary/CustomFoodsCard';
 import { MealsEditor } from '../features/diary/MealsEditor';
 
 const MODEL_PRESETS = [
-  { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (padrão, mais barato)' },
-  { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
-  { value: 'claude-opus-5-5', label: 'Claude Opus 5.5 (mais caro)' },
+  { value: 'claude-haiku-5-5', label: 'Haiku 5.5 · padrão (barato)' },
+  { value: 'claude-sonnet-5-5', label: 'Sonnet 5.5' },
+  { value: 'claude-opus-5-5', label: 'Opus 5.5 · mais caro' },
   { value: 'custom', label: 'Outro modelo…' },
 ];
 

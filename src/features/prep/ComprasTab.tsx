@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Check, Circle, ShoppingBasket } from 'lucide-react';
+import { ShoppingBasket } from 'lucide-react';
 import { db } from '../../db/db';
 import { clearShopChecks, setShopCheck } from '../../db/prepRepo';
 import { todayISO } from '../../domain/dates';
 import { fmt, fmtMoney, fmtWeight } from '../../lib/format';
 import { shoppingDemand } from '../../prep/plan';
 import { AISLE_ORDER, costSummary, purchasePlan, type PurchaseLine } from '../../prep/purchase';
-import { Badge, Button, Card, CardTitle, Chip, CopyButton, EmptyState, Notice } from '../../ui';
+import { Badge, Button, Card, CardTitle, Checkbox, Chip, CopyButton, EmptyState, Notice } from '../../ui';
 import { PriceSheet } from './PriceSheet';
 import type { Prep } from './usePrep';
 
@@ -78,7 +78,7 @@ export function ComprasTab({ prep }: { prep: Prep }) {
                   const done = checked.has(l.key);
                   return (
                     <div className="list-item" key={l.key}>
-                      <Button variant="quiet" icon={done ? Check : Circle} aria-label={`${done ? 'Desmarcar' : 'Marcar'} ${l.name}`} aria-pressed={done} onClick={() => void setShopCheck(l.key, !done)} />
+                      <Checkbox checked={done} label={`${done ? 'Desmarcar' : 'Marcar'} ${l.name}`} onChange={(v) => void setShopCheck(l.key, v)} />
                       <button type="button" className="list-btn grow" onClick={() => setEditing({ key: l.key, name: l.name })} aria-label={`Preço e embalagem de ${l.name}`}>
                         <div className="grow">
                           <p className={`strong clamp-2 ${done ? 'struck' : ''}`}>{l.name}</p>

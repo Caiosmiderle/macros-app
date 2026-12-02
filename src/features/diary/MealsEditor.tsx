@@ -38,10 +38,10 @@ export function MealsEditor() {
         <CardTitle hint="O diário usa estas refeições, em ordem de horário.">Refeições do dia</CardTitle>
         {draft.map((m) => (
           <div className="row row--top" key={m.id}>
-            <div className="grow">
+            <div className="grow grow--min0">
               <TextInput label="Nome" value={m.name} onChange={(v) => patch(m.id, { name: v })} />
             </div>
-            <div>
+            <div className="meal-time">
               <Field label="Horário" htmlFor={`t-${m.id}`}>
                 <input id={`t-${m.id}`} type="time" className="input" value={m.time} onChange={(e) => patch(m.id, { time: e.target.value })} />
               </Field>

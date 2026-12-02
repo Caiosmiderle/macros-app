@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { ArrowLeftRight, ClipboardList, Pencil, Plus, Scale, Star, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronLeft, ChevronRight, ClipboardList, ListOrdered, Pencil, Plus, Scale, Star, Trash2 } from 'lucide-react';
 import { deleteActivePlan, restorePlan, savePlan, updatePlan, useActivePlan } from '../../db/planRepo';
 import { getSetting } from '../../db/settings';
-import { addMeal, addOption, createEmptyPlan } from '../../plan/ops';
+import { addMeal, addOption, createEmptyPlan, moveItem, moveOption } from '../../plan/ops';
 import type { Plan, PlanMeal } from '../../db/schemas';
 import { fmt, fmtSigned, fmtTrim } from '../../lib/format';
 import { useProfileData } from '../../lib/useProfileData';
@@ -187,6 +187,8 @@ function MealPanel({
   onAddItem: (optionId: string) => void;
 }) {
   const [optionId, setOptionId] = useState(meal.defaultOptionId);
+  const [sorting, setSorting] = useState<Plan | null>(null); // plano de antes de começar a reordenar (para desfazer)
+  const snack = useSnackbar();
   const wanted = focusOption && meal.options.some((o) => o.id === focusOption) ? focusOption : optionId;
   const opt = meal.options.find((o) => o.id === wanted) ?? defaultOption(meal);
   const def = defaultOption(meal);
@@ -224,6 +226,27 @@ function MealPanel({
             ))}
             <Chip onClick={() => onNewOption(opt.id)}>+ Nova opção</Chip>
           </div>
+          {sorting && (
+            <div className="sort-bar" role="group" aria-label="Reordenar">
+              {meal.options.length > 1 && (
+                <>
+                  <Button variant="quiet" icon={ChevronLeft} aria-label={`Mover ${opt.label} para antes`} disabled={meal.options[0].id === opt.id} onClick={() => void updatePlan(moveOption(plan, meal.id, opt.id, -1))} />
+                  <Button variant="quiet" icon={ChevronRight} aria-label={`Mover ${opt.label} para depois`} disabled={meal.options[meal.options.length - 1].id === opt.id} onClick={() => void updatePlan(moveOption(plan, meal.id, opt.id, 1))} />
+                </>
+              )}
+              <span className="muted grow">Reordenando</span>
+              <Button
+                variant="quiet"
+                onClick={() => {
+                  const before = sorting;
+                  setSorting(null);
+                  snack.show({ message: 'Ordem salva.', actionLabel: 'Desfazer', duration: 6000, onAction: () => void updatePlan(before) });
+                }}
+              >
+                Concluir
+              </Button>
+            </div>
+          )}
           {opt.items.length === 0 && <Notice tone="info">Esta opção está vazia. Toque em "Adicionar item".</Notice>}
 
           <div>
@@ -243,7 +266,14 @@ function MealPanel({
                   </div>
                   <p className="strong num">{it.free ? '' : `${fmt(m.kcal)} kcal`}</p>
                 </button>
-                <Button variant="quiet" icon={ArrowLeftRight} aria-label={`Substituir ${it.name}`} disabled={it.free || it.grams == null} onClick={() => onSwapItem(opt.id, it)} />
+                {sorting ? (
+                  <div className="sort-btns">
+                    <Button variant="quiet" icon={ArrowUp} aria-label={`Subir ${it.name}`} disabled={opt.items[0].id === it.id} onClick={() => void updatePlan(moveItem(plan, meal.id, opt.id, it.id, -1))} />
+                    <Button variant="quiet" icon={ArrowDown} aria-label={`Descer ${it.name}`} disabled={opt.items[opt.items.length - 1].id === it.id} onClick={() => void updatePlan(moveItem(plan, meal.id, opt.id, it.id, 1))} />
+                  </div>
+                ) : (
+                  <Button variant="quiet" icon={ArrowLeftRight} aria-label={`Substituir ${it.name}`} disabled={it.free || it.grams == null} onClick={() => onSwapItem(opt.id, it)} />
+                )}
                 </div>
               );
             })}
@@ -257,10 +287,15 @@ function MealPanel({
           </p>
           {cmp && <Badge tone={cmp.hasAlert ? 'warn' : 'accent'}>{cmp.hasAlert ? 'difere do PDF' : 'confere com o PDF'}</Badge>}
 
-          <div className="row">
+          <div className="row row--wrap">
             <Button icon={Plus} onClick={() => onAddItem(opt.id)}>
               Adicionar item
             </Button>
+            {(opt.items.length > 1 || meal.options.length > 1) && !sorting && (
+              <Button icon={ListOrdered} onClick={() => setSorting(plan)}>
+                Reordenar
+              </Button>
+            )}
             {meal.options.length > 1 && (
               <Button icon={Star} disabled={opt.id === meal.defaultOptionId} onClick={() => void setDefault()}>
                 {opt.id === meal.defaultOptionId ? 'É a padrão' : 'Tornar padrão'}

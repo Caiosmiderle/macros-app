@@ -286,11 +286,12 @@
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 0;
+  /* acompanha a área visível: com o teclado aberto a sheet sobe e nada fica atrás dele */
+  bottom: calc(100dvh - var(--vvh, 100dvh) - var(--vvt, 0px));
   z-index: var(--z-sheet);
   display: flex;
   flex-direction: column;
-  height: var(--sheet-h);
+  height: min(var(--sheet-h), var(--vvh, 100dvh));
   background: var(--c-bg);
   border-radius: var(--r-card) var(--r-card) 0 0;
   border: 1px solid var(--c-border);
@@ -300,7 +301,25 @@
 }
 .sheet--auto {
   height: auto;
-  max-height: var(--sheet-h);
+  max-height: min(var(--sheet-h), var(--vvh, 100dvh));
+}
+.sheet--drag {
+  animation: none;
+  transition: none;
+}
+.sheet__head {
+  touch-action: none; /* o arrasto do cabeçalho é do app, não do navegador */
+  position: relative;
+}
+.sheet__grip {
+  position: absolute;
+  top: var(--s-1);
+  left: 50%;
+  width: var(--s-8);
+  height: var(--s-1);
+  margin-left: calc(var(--s-8) / -2);
+  border-radius: var(--r-pill);
+  background: var(--c-border);
 }
 .sheet__head {
   flex: none;
@@ -450,6 +469,21 @@
   border-radius: var(--r-button);
   font-size: var(--fs-16); /* >= 16px: o iOS não dá zoom ao focar */
   line-height: 1.2;
+}
+/* iOS: o input de data vem com aparência e largura próprias; força o mesmo molde dos demais campos */
+input.input[type='date'],
+input.input[type='time'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+}
+input.input[type='date']::-webkit-date-and-time-value,
+input.input[type='time']::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
 }
 .input:focus {
   outline: 2px solid var(--c-accent);
@@ -828,4 +862,104 @@ select.input {
   border: 2px solid var(--c-on-accent);
   border-radius: var(--r-button);
   pointer-events: none;
+}
+
+/* ---------- Checkbox (alvo 48 px, traço 160 ms) ---------- */
+.check {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  flex: none;
+}
+.check__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.check__box {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--s-2);
+  border: 2px solid var(--c-text-2);
+  background: var(--c-card);
+  color: var(--c-on-accent);
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.check__box path {
+  stroke: currentColor;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 160ms var(--ease);
+}
+.check__input:checked + .check__box {
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+}
+.check__input:checked + .check__box path {
+  stroke-dashoffset: 0;
+}
+.check__input:focus-visible + .check__box {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+/* ---------- SwipeRow ---------- */
+.swipe {
+  position: relative;
+  overflow: hidden;
+}
+.swipe__content {
+  position: relative;
+  background: var(--c-card);
+  touch-action: pan-y;
+  transition: transform var(--dur) var(--ease);
+}
+.swipe__content--drag {
+  transition: none;
+}
+.swipe__action {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 96px;
+  border: 0;
+  color: var(--c-on-accent);
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-16);
+}
+.swipe__action--danger {
+  background: var(--c-error);
+}
+.swipe__action--accent {
+  background: var(--c-accent);
+}
+
+/* ---------- Sparkline ---------- */
+.spark {
+  display: block;
+  overflow: visible;
+}
+.spark__line {
+  stroke: var(--c-accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.spark__ref {
+  stroke: var(--c-border);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.spark__dot {
+  fill: var(--c-accent);
 }

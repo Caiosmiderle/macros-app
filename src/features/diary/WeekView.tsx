@@ -2,7 +2,7 @@ import { addDays } from '../../domain/dates';
 import { dayTotals } from '../../domain/diary';
 import { weeklySummary } from '../../domain/weekly';
 import { fmt } from '../../lib/format';
-import { Bar, Card, CardTitle, EmptyState, Notice } from '../../ui';
+import { Bar, Card, CardTitle, EmptyState, Notice, Sparkline } from '../../ui';
 import { useRange } from './useDiary';
 import { CalendarDays } from 'lucide-react';
 
@@ -45,6 +45,11 @@ export function WeekView({ endDate, target }: { endDate: string; target: { kcal:
                   <span className="muted">dias com 90%+ da meta</span>
                 </div>
               </div>
+              <Sparkline
+                values={days.map((d) => d.totals?.kcal ?? null)}
+                reference={target?.kcal}
+                ariaLabel={`kcal por dia nos últimos 7 dias, linha tracejada na meta de ${fmt(target?.kcal ?? 0)}`}
+              />
               <p className="muted num">
                 Média em {summary.loggedDays} dia(s): {fmt(summary.avg.kcal)} kcal · P {fmt(summary.avg.proteinG)} g · C {fmt(summary.avg.carbG)} g · G {fmt(summary.avg.fatG)} g
               </p>

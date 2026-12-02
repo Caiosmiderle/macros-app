@@ -1,0 +1,200 @@
+/* Layout das telas. Também só tokens. */
+.shell {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-bg);
+}
+.shell__main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: none;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  padding: calc(var(--s-4) + env(safe-area-inset-top)) max(var(--s-4), env(safe-area-inset-right)) var(--s-8)
+    max(var(--s-4), env(safe-area-inset-left));
+}
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: var(--tap);
+}
+.page-head__title {
+  font-size: var(--fs-28);
+  font-weight: var(--fw-semibold);
+  line-height: 1.15;
+}
+.page-head__sub {
+  font-size: var(--fs-14);
+  color: var(--c-text-2);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.stack--tight {
+  gap: var(--s-2);
+}
+.stack--loose {
+  gap: var(--s-4);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.row--spread {
+  justify-content: space-between;
+}
+.row--top {
+  align-items: flex-start;
+}
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-3);
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.muted {
+  color: var(--c-text-2);
+  font-size: var(--fs-14);
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.big-num {
+  font-size: var(--fs-40);
+  font-weight: var(--fw-semibold);
+  line-height: 1.05;
+}
+.mid-num {
+  font-size: var(--fs-28);
+  font-weight: var(--fw-semibold);
+  line-height: 1.1;
+}
+.strong {
+  font-weight: var(--fw-semibold);
+}
+.divider {
+  height: 1px;
+  background: var(--c-border);
+  border: 0;
+  margin: 0;
+}
+
+/* Seletor de dia */
+.day-selector {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.day-selector__label {
+  text-align: center;
+  flex: 1;
+}
+
+/* Passo a passo do cálculo */
+.calc-step {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  border-bottom: 1px solid var(--c-border);
+}
+.calc-step:last-child {
+  border-bottom: 0;
+}
+.calc-step__label {
+  font-size: var(--fs-14);
+  font-weight: var(--fw-medium);
+}
+.calc-step__formula {
+  font-size: var(--fs-14);
+  color: var(--c-text-2);
+  overflow-wrap: anywhere;
+}
+.calc-step__value {
+  font-size: var(--fs-16);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+
+.macro-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: var(--s-3);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-button);
+  background: var(--c-bg);
+}
+.macro-stat__name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-medium);
+}
+.macro-stat__dot {
+  width: var(--s-2);
+  height: var(--s-2);
+  border-radius: var(--r-pill);
+  background: var(--dot, var(--c-kcal));
+}
+.macro-stat--protein {
+  --dot: var(--c-protein);
+}
+.macro-stat--carb {
+  --dot: var(--c-carb);
+}
+.macro-stat--fat {
+  --dot: var(--c-fat);
+}
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s-2);
+}
+
+/* Lista simples */
+.list-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--tap);
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--c-border);
+}
+.list-item:last-child {
+  border-bottom: 0;
+}
+.diff {
+  font-weight: var(--fw-semibold);
+}
+.diff--warn {
+  color: var(--c-warn);
+}
+.align-right {
+  text-align: right;
+}
+.spacer-top {
+  margin-top: var(--s-2);
+}

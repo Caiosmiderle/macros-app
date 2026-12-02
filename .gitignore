@@ -1,0 +1,11 @@
+node_modules
+dist
+dev-dist
+*.local
+.env
+.env.*
+!.env.example
+# dados pessoais: nunca commitar
+private/
+*.backup.json
+.DS_Store

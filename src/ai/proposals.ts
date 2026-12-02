@@ -1,5 +1,6 @@
 import { db } from '../db/db';
-import { updatePlan, getActivePlan } from '../db/planRepo';
+import { updatePlan, getActivePlan, savePlan, syncDietKcal } from '../db/planRepo';
+import { getSetting, setSetting } from '../db/settings';
 import { PlanSchema, ProposalPayloadSchema, type Plan, type PlanItem, type Proposal, type ProposalPayload, type ProposalTotals } from '../db/schemas';
 import { fitToKcal } from '../plan/ops';
 import { replaceInPlan } from '../plan/swapApply';
@@ -16,9 +17,16 @@ export const totalsOf = (m: { kcal: number; proteinG: number; carbG: number; fat
 
 export class ProposalError extends Error {}
 
+/** Base para propostas quando ainda não existe plano (só o tipo 'plan' funciona assim). */
+export const EMPTY_PLAN: Plan = { name: 'Sem plano', prescribedOn: null, createdAt: '1970-01-01T00:00:00.000Z', meals: [] };
+
 /** Aplica o conteúdo da proposta a um plano (puro). Lança ProposalError se o plano mudou e não dá mais. */
 export function applyPayload(plan: Plan, payload: ProposalPayload): Plan {
-  if (payload.kind === 'scale') return fitToKcal(plan, payload.targetKcal).plan;
+  if (payload.kind === 'plan') return payload.plan;
+  if (payload.kind === 'scale') {
+    if (!plan.meals.length) throw new ProposalError('Não há plano para escalar.');
+    return fitToKcal(plan, payload.targetKcal).plan;
+  }
 
   const meal = plan.meals.find((m) => m.id === payload.mealId);
   if (!meal) throw new ProposalError('A refeição da proposta não existe mais no plano.');
@@ -47,7 +55,7 @@ export function applyPayload(plan: Plan, payload: ProposalPayload): Plan {
 
 function partTotals(plan: Plan, payload: ProposalPayload): { before: ProposalTotals | null; after: ProposalTotals | null; afterPlan: Plan } {
   const afterPlan = applyPayload(plan, payload);
-  if (payload.kind === 'scale') return { before: null, after: null, afterPlan };
+  if (payload.kind === 'scale' || payload.kind === 'plan') return { before: null, after: null, afterPlan };
   const meal = plan.meals.find((m) => m.id === payload.mealId)!;
   if (payload.kind === 'substitution') {
     const pick = (p: Plan) => p.meals.find((m) => m.id === payload.mealId)?.options.find((o) => o.id === payload.optionId)?.items.find((i) => i.id === payload.itemId);
@@ -64,8 +72,10 @@ function partTotals(plan: Plan, payload: ProposalPayload): { before: ProposalTot
 }
 
 /** Cria e guarda uma proposta (pendente). Todos os totais saem do código, nunca da IA. */
-export async function createProposal(plan: Plan, input: { title: string; reason: string | null; payload: ProposalPayload }): Promise<Proposal> {
+export async function createProposal(planOrNull: Plan | null, input: { title: string; reason: string | null; payload: ProposalPayload }): Promise<Proposal> {
   const payload = ProposalPayloadSchema.parse(input.payload);
+  if (!planOrNull && payload.kind !== 'plan') throw new ProposalError('Não há plano ativo para propor mudanças.');
+  const plan = planOrNull ?? EMPTY_PLAN;
   const { before, after, afterPlan } = partTotals(plan, payload);
   const proposal: Proposal = {
     id: uid('p'),
@@ -101,6 +111,15 @@ export async function approveProposal(id: string): Promise<ApproveResult> {
   const p = await db.proposals.get(id);
   const plan = await getActivePlan();
   if (!p || p.status !== 'pending') return { ok: false, reason: 'Esta proposta não está mais pendente.' };
+  if (p.payload.kind === 'plan') {
+    const valid = PlanSchema.safeParse(p.payload.plan);
+    if (!valid.success) return { ok: false, reason: 'O plano proposto é inválido.' };
+    const prevActivePlanId = await getSetting('activePlanId');
+    const { id: _drop, ...fresh } = valid.data;
+    const createdPlanId = await savePlan(fresh);
+    await db.proposals.put({ ...p, status: 'approved', prevPlan: null, createdPlanId, prevActivePlanId });
+    return { ok: true };
+  }
   if (!plan) return { ok: false, reason: 'Não há plano ativo para alterar.' };
   let next: Plan;
   try {
@@ -123,10 +142,29 @@ export async function rejectProposal(id: string): Promise<void> {
 /** Desfaz uma proposta aprovada (volta o plano anterior). */
 export async function undoProposal(id: string): Promise<boolean> {
   const p = await db.proposals.get(id);
+  if (p && p.status === 'approved' && p.payload.kind === 'plan') return undoNewPlan(p);
   if (!p || p.status !== 'approved' || !p.prevPlan) return false;
   const prev = PlanSchema.safeParse(p.prevPlan);
   if (!prev.success) return false;
   await updatePlan(prev.data);
+  await db.proposals.put({ ...p, status: 'undone' });
+  return true;
+}
+
+/** Desfaz um plano criado do zero: apaga o criado e volta ao que estava ativo antes (ou a nenhum). */
+async function undoNewPlan(p: Proposal): Promise<boolean> {
+  if (p.createdPlanId == null) return false;
+  const activeNow = await getSetting('activePlanId');
+  if (activeNow !== p.createdPlanId) return false; // outro plano já tomou o lugar: não mexe
+  await db.plans.delete(p.createdPlanId);
+  const prev = p.prevActivePlanId != null ? await db.plans.get(p.prevActivePlanId) : undefined;
+  if (prev) {
+    await setSetting('activePlanId', prev.id ?? null);
+    await setSetting('meals', prev.meals.map((m) => ({ id: m.id, name: m.name, time: m.time })));
+    await syncDietKcal(prev);
+  } else {
+    await setSetting('activePlanId', null);
+  }
   await db.proposals.put({ ...p, status: 'undone' });
   return true;
 }

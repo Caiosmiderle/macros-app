@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanItem } from '../db/schemas';
-import { addItem, addMeal, addOption, createEmptyPlan, fitToKcal, moveInList, moveItem, moveOption, removeMeal, removeOption, renameOption, updateMeal } from './ops';
+import { addItem, addMeal, addOption, balanceOptions, createEmptyPlan, planFromDraft, fitToKcal, moveInList, moveItem, moveOption, removeMeal, removeOption, renameOption, updateMeal } from './ops';
 import { dayTotalFor } from './totals';
 
 const meals = [
@@ -132,5 +132,30 @@ describe('reordenar', () => {
     const q = moveOption(p, mealId, r.optionId, -1);
     expect(q.meals[0].options[0].id).toBe(r.optionId);
     expect(q.meals[0].defaultOptionId).toBe(first);
+  });
+});
+
+describe('plano montado do rascunho', () => {
+  const it1 = (grams: number, k = 100): PlanItem => ({ id: 'x', name: 'Alimento', matchedName: null, key: 'taco:1', per100g: { k, p: 10, f: 2, c: 10, fi: null, na: null }, grams, unit: 'g', qty: null, free: false, alert: null, subs: null });
+  it('ordena por horário, a primeira opção é a padrão e todos os ids são novos', () => {
+    const p = planFromDraft(' Dieta ', [
+      { name: 'Jantar', time: '20:00', options: [{ label: 'A', items: [it1(100)] }] },
+      { name: 'Café', time: '07:00', options: [{ label: 'A', items: [it1(100)] }, { label: '', items: [it1(50)] }] },
+    ]);
+    expect(p.name).toBe('Dieta');
+    expect(p.meals.map((m) => m.name)).toEqual(['Café', 'Jantar']);
+    expect(p.meals[0].defaultOptionId).toBe(p.meals[0].options[0].id);
+    expect(p.meals[0].options[1].label).toBe('Opção 2');
+    expect(p.meals[0].options[0].items[0].id).not.toBe('x');
+    expect(new Set(p.meals.flatMap((m) => m.options.map((o) => o.id))).size).toBe(3);
+  });
+  it('balanceOptions iguala as kcal das alternativas à opção padrão', () => {
+    const p = planFromDraft('d', [{ name: 'Café', time: '07:00', options: [{ label: 'A', items: [it1(200)] }, { label: 'B', items: [it1(100)] }] }]);
+    const r = balanceOptions(p);
+    const [a, b] = r.plan.meals[0].options;
+    expect(a.items[0].grams).toBe(200);
+    expect(b.items[0].grams).toBe(200);
+    expect(r.factors).toHaveLength(1);
+    expect(r.factors[0].factor).toBeCloseTo(2);
   });
 });

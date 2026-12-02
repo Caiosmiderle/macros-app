@@ -7,7 +7,7 @@ import type { Plan } from '../db/schemas';
 import { SCHEMA_VERSION } from '../db/schemas';
 import { buildBackup, parseBackup, restoreBackup } from '../db/backup';
 import { dayTotalFor } from '../plan/totals';
-import { buildSystem, KEEP_AFTER_SUMMARY, MAX_VERBATIM, planContext, sendMessage, toApiMessages } from './agent';
+import { buildSystem, KEEP_AFTER_SUMMARY, MAX_TOOL_ROUNDS, MAX_VERBATIM, planContext, sendMessage, toApiMessages } from './agent';
 import { AiError, API_URL, callClaude, friendlyError, type ApiBody } from './client';
 import { approveProposal, rejectProposal, undoProposal } from './proposals';
 import { executeTool, makeAppToolCtx, TOOL_DEFS } from './tools';
@@ -136,7 +136,7 @@ describe('conversa', () => {
   it('limite de rodadas de ferramenta: não fica em laço infinito', async () => {
     const { fetchImpl, calls } = mockApi(() => tool('t', 'get_plan', {}));
     const r = await sendMessage('x', await deps(fetchImpl));
-    expect(calls.length).toBe(6);
+    expect(calls.length).toBe(MAX_TOOL_ROUNDS);
     expect(r.text).toMatch(/Não consegui/);
   });
   it('erro da API propaga e a mensagem do usuário continua salva', async () => {
@@ -319,5 +319,160 @@ describe('backup v5', () => {
     expect(await db.preferences.count()).toBe(1);
     expect(await db.chatMessages.count()).toBe(1);
     expect(parseBackup(JSON.stringify({ app: 'macros-app', schemaVersion: 4, exportedAt: 'x', tables: {} })).ok).toBe(true);
+  });
+});
+
+describe('montar a dieta do zero (consulta)', () => {
+  const draft = (extra: Record<string, unknown> = {}) => ({
+    plan_name: 'Dieta nova',
+    reason: 'Plano com proteína distribuída',
+    meals: [
+      { name: 'Café', time: '07:00', options: [{ label: 'Pão', items: [{ key: 'taco:53', grams: 100 }] }] },
+      { name: 'Almoço', time: '12:30', options: [{ label: 'Frango', items: [{ key: 'taco:3', grams: 300 }, { key: 'taco:408', grams: 250 }] }, { label: 'Frango 2', items: [{ key: 'taco:3', grams: 150 }, { key: 'taco:408', grams: 350 }] }] },
+      { name: 'Lanche', time: '16:00', options: [{ label: 'Pão', items: [{ key: 'taco:53', grams: 80 }] }] },
+      { name: 'Jantar', time: '20:00', options: [{ label: 'Frango', items: [{ key: 'taco:3', grams: 250 }, { key: 'taco:408', grams: 250 }] }] },
+    ],
+    ...extra,
+  });
+  const noPlan = async () => {
+    await db.plans.clear();
+    await setSetting('activePlanId', null);
+  };
+
+  it('ask_user guarda a pergunta e o agente para sem chamar o modelo de novo; opções viram respostas rápidas', async () => {
+    const { fetchImpl, calls } = mockApi(() => tool('t1', 'ask_user', { question: 'Que horas você treina?', options: ['Manhã', 'Tarde', 'Noite'] }, 'Vamos começar.'));
+    const r = await sendMessage('Montar minha dieta do zero', await deps(fetchImpl));
+    expect(calls).toHaveLength(1);
+    expect(r.text).toBe('Vamos começar.\n\nQue horas você treina?');
+    expect(r.quickReplies).toEqual(['Manhã', 'Tarde', 'Noite']);
+    const last = (await db.chatMessages.orderBy('id').toArray()).at(-1)!;
+    expect(last.role).toBe('assistant');
+    expect(last.quickReplies).toEqual(['Manhã', 'Tarde', 'Noite']);
+  });
+
+  it('ask_user sem opções é pergunta aberta (sem botões)', async () => {
+    const { fetchImpl } = mockApi(() => tool('t1', 'ask_user', { question: 'Quantas refeições você faz por dia?' }));
+    const r = await sendMessage('oi', await deps(fetchImpl));
+    expect(r.quickReplies).toEqual([]);
+    expect((await db.chatMessages.orderBy('id').toArray()).at(-1)!.quickReplies).toBeUndefined();
+  });
+
+  it('sem plano ativo: propõe o plano inteiro, escalado para a meta, e nada muda até aprovar', async () => {
+    await noPlan();
+    const ctx = await makeAppToolCtx();
+    const meta = (JSON.parse((await executeTool('get_profile', {}, ctx)).content) as { targets: { kcal: number } }).targets.kcal;
+    const out = await executeTool('propose_new_plan', draft(), ctx);
+    expect(out.isError).toBe(false);
+    const res = JSON.parse(out.content);
+    expect(res.proposta).toBeTruthy();
+    expect(Math.abs(res.totalDoDia.kcal - meta)).toBeLessThan(meta * 0.03);
+    expect(res.refeicoes).toHaveLength(4);
+    expect(await getActivePlan()).toBeNull();
+    const prop = (await db.proposals.get(res.proposta))!;
+    expect(prop.status).toBe('pending');
+    expect(prop.payload.kind).toBe('plan');
+    expect(prop.dayBefore.kcal).toBe(0);
+    // a segunda opção do almoço foi igualada à padrão
+    const p = prop.payload.kind === 'plan' ? prop.payload.plan : null;
+    const [a, b] = p!.meals[1].options;
+    expect(Math.abs(dayTotalFor({ ...p!, meals: [{ ...p!.meals[1], defaultOptionId: a.id }] }).kcal - dayTotalFor({ ...p!, meals: [{ ...p!.meals[1], defaultOptionId: b.id }] }).kcal)).toBeLessThan(25);
+  });
+
+  it('aprovar cria e ativa o plano (refeições do diário e kcal da dieta junto); desfazer volta a "sem plano"', async () => {
+    await noPlan();
+    const ctx = await makeAppToolCtx();
+    const { proposta } = JSON.parse((await executeTool('propose_new_plan', draft(), ctx)).content);
+    expect(await approveProposal(proposta)).toEqual({ ok: true });
+    const active = (await getActivePlan())!;
+    expect(active.name).toBe('Dieta nova');
+    expect(active.meals.map((m) => m.name)).toEqual(['Café', 'Almoço', 'Lanche', 'Jantar']);
+    const { getSetting } = await import('../db/settings');
+    expect((await getSetting('meals')).map((m) => m.name)).toEqual(['Café', 'Almoço', 'Lanche', 'Jantar']);
+    expect((await db.profile.get('me'))!.currentDietKcal).toBeGreaterThan(0);
+    expect(await undoProposal(proposta)).toBe(true);
+    expect(await getActivePlan()).toBeNull();
+    expect(await db.plans.count()).toBe(0);
+    expect((await db.proposals.get(proposta))!.status).toBe('undone');
+  });
+
+  it('com plano existente: aprovar troca o ativo e desfazer devolve o anterior', async () => {
+    const before = (await getActivePlan())!;
+    const ctx = await makeAppToolCtx();
+    const { proposta } = JSON.parse((await executeTool('propose_new_plan', draft(), ctx)).content);
+    expect(await approveProposal(proposta)).toEqual({ ok: true });
+    expect((await getActivePlan())!.name).toBe('Dieta nova');
+    expect(await undoProposal(proposta)).toBe(true);
+    const back = (await getActivePlan())!;
+    expect(back.id).toBe(before.id);
+    expect(back.name).toBe('Plano de teste');
+    const { getSetting } = await import('../db/settings');
+    expect((await getSetting('meals')).map((m) => m.id)).toEqual(['almoco', 'ceia']);
+  });
+
+  it('não desfaz se outro plano já tomou o lugar', async () => {
+    const ctx = await makeAppToolCtx();
+    const { proposta } = JSON.parse((await executeTool('propose_new_plan', draft(), ctx)).content);
+    await approveProposal(proposta);
+    const { id: _x, ...rest } = plan;
+    await savePlan({ ...rest, name: 'Outro' });
+    expect(await undoProposal(proposta)).toBe(false);
+    expect((await getActivePlan())!.name).toBe('Outro');
+  });
+
+  it('preview_only só calcula (não cria proposta); nova proposta no turno descarta a anterior', async () => {
+    const ctx = await makeAppToolCtx();
+    const pre = await executeTool('propose_new_plan', draft({ preview_only: true }), ctx);
+    expect(JSON.parse(pre.content).proposta).toBeUndefined();
+    expect(await db.proposals.count()).toBe(0);
+    const a = JSON.parse((await executeTool('propose_new_plan', draft(), ctx)).content).proposta;
+    const b = JSON.parse((await executeTool('propose_new_plan', draft({ plan_name: 'V2' }), ctx)).content).proposta;
+    expect(ctx.created).toEqual([b]);
+    expect((await db.proposals.get(a))!.status).toBe('rejected');
+    expect((await db.proposals.get(b))!.status).toBe('pending');
+  });
+
+  it('recusa quantidades que exigiriam distorcer o plano, alimento inexistente e horário inválido', async () => {
+    const ctx = await makeAppToolCtx();
+    const small = draft({ meals: [{ name: 'Café', time: '08:00', options: [{ label: 'x', items: [{ key: 'taco:53', grams: 50 }] }] }, { name: 'Almoço', time: '12:00', options: [{ label: 'x', items: [{ key: 'taco:3', grams: 100 }] }] }] });
+    const r1 = await executeTool('propose_new_plan', small, ctx);
+    expect(r1.isError).toBe(true);
+    expect(r1.content).toMatch(/distorce/);
+    const r2 = await executeTool('propose_new_plan', draft({ meals: [{ name: 'Café', time: '08:00', options: [{ label: 'x', items: [{ key: 'taco:999999', grams: 50 }] }] }, { name: 'Almoço', time: '12:00', options: [{ label: 'x', items: [{ key: 'taco:3', grams: 100 }] }] }] }), ctx);
+    expect(r2.isError).toBe(true);
+    expect(r2.content).toMatch(/não encontrados/);
+    const r3 = await executeTool('propose_new_plan', draft({ meals: [{ name: 'Café', time: '8h', options: [{ label: 'x', items: [{ key: 'taco:53', grams: 50 }] }] }, { name: 'Almoço', time: '12:00', options: [{ label: 'x', items: [{ key: 'taco:3', grams: 100 }] }] }] }), ctx);
+    expect(r3.isError).toBe(true);
+    expect(await db.proposals.count()).toBe(0);
+  });
+
+  it('sem perfil não monta (precisa das metas); propostas de edição seguem exigindo plano ativo', async () => {
+    await db.profile.clear();
+    expect((await executeTool('propose_new_plan', draft(), await makeAppToolCtx())).isError).toBe(true);
+    await noPlan();
+    expect((await executeTool('propose_scale_to_target', { target_kcal: 2000, reason: 'ajuste' }, await makeAppToolCtx())).isError).toBe(true);
+  });
+
+  it('a conversa completa: pergunta, depois monta o plano em vários passos (busca → prévia → proposta)', async () => {
+    await noPlan();
+    const script = [
+      tool('a', 'get_profile', {}),
+      tool('b', 'search_food', { query: 'arroz' }),
+      tool('c', 'propose_new_plan', draft({ preview_only: true })),
+      tool('d', 'propose_new_plan', draft()),
+      text('Montei uma proposta: aprove ou rejeite no cartão.'),
+    ];
+    const { fetchImpl, calls } = mockApi((n) => script[n - 1]);
+    const r = await sendMessage('Pode montar', await deps(fetchImpl));
+    expect(calls).toHaveLength(5);
+    expect(r.proposalIds).toHaveLength(1);
+    expect(r.text).toMatch(/Montei/);
+    expect(await getActivePlan()).toBeNull();
+    expect(calls[0].body.tools!.map((t) => t.name)).toEqual(expect.arrayContaining(['ask_user', 'propose_new_plan']));
+  });
+
+  it('resposta cortada por limite de tokens avisa em vez de sumir', async () => {
+    const { fetchImpl } = mockApi(() => ({ content: [{ type: 'text', text: 'Plano parcial' }], stop_reason: 'max_tokens' }));
+    const r = await sendMessage('monta', await deps(fetchImpl));
+    expect(r.text).toMatch(/cortada/);
   });
 });

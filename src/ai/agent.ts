@@ -9,7 +9,7 @@ import { executeTool, TOOL_DEFS, type ToolCtx } from './tools';
 export const MAX_VERBATIM = 12; // acima disto, as mensagens antigas viram resumo
 export const KEEP_AFTER_SUMMARY = 6;
 export const MAX_VERBATIM_CHARS = 9000;
-export const MAX_TOOL_ROUNDS = 6;
+export const MAX_TOOL_ROUNDS = 10;
 
 export interface ContextPlan {
   /** Mensagens a mandar à IA (começam por "user", alternam papéis). */
@@ -85,6 +85,7 @@ async function summarize(old: ChatMessage[], previous: string, deps: AgentDeps):
 export interface TurnResult {
   text: string;
   proposalIds: string[];
+  quickReplies: string[];
 }
 
 /** Uma rodada: grava a mensagem do usuário, conversa com a IA (laço de ferramentas) e grava a resposta. */
@@ -112,6 +113,7 @@ export async function sendMessage(userText: string, deps: AgentDeps): Promise<Tu
   const system = buildSystem(summary, prefs, deps.today ?? new Date().toISOString().slice(0, 10));
   const messages: ApiMessage[] = [...plan.messages];
   deps.ctx.created.length = 0;
+  deps.ctx.question = null;
   let finalText = '';
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
@@ -125,6 +127,10 @@ export async function sendMessage(userText: string, deps: AgentDeps): Promise<Tu
     const texts = res.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text);
     const uses = res.content.filter((b): b is ToolUseBlock => b.type === 'tool_use');
     if (texts.length) finalText = texts.join('\n').trim();
+    if (res.stop_reason === 'max_tokens' && uses.length === 0) {
+      finalText = `${finalText}${finalText ? '\n\n' : ''}(A resposta foi cortada por ficar longa demais. Peça para continuar.)`;
+      break;
+    }
     if (res.stop_reason !== 'tool_use' || uses.length === 0) break;
 
     messages.push({ role: 'assistant', content: res.content as ContentBlock[] });
@@ -134,11 +140,14 @@ export async function sendMessage(userText: string, deps: AgentDeps): Promise<Tu
       results.push({ type: 'tool_result', tool_use_id: u.id, content: out.content, ...(out.isError ? { is_error: true } : {}) });
     }
     messages.push({ role: 'user', content: results });
+    if (deps.ctx.question) break; // fez uma pergunta: para aqui e espera a resposta do usuário
     if (round === MAX_TOOL_ROUNDS - 1 && !finalText) finalText = 'Não consegui concluir com as ferramentas. Pode reformular o pedido?';
   }
 
-  const text = finalText || 'Não consegui responder agora. Tente de novo.';
+  const q = (deps.ctx as ToolCtx).question;
+  const text = q ? [finalText, q.text].filter(Boolean).join('\n\n') : finalText || 'Não consegui responder agora. Tente de novo.';
+  const quickReplies = q && q.options.length ? q.options : undefined;
   const proposalIds = [...deps.ctx.created];
-  await addMessage({ role: 'assistant', text, proposalIds: proposalIds.length ? proposalIds : undefined });
-  return { text, proposalIds };
+  await addMessage({ role: 'assistant', text, proposalIds: proposalIds.length ? proposalIds : undefined, quickReplies });
+  return { text, proposalIds, quickReplies: quickReplies ?? [] };
 }

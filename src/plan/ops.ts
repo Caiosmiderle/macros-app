@@ -132,3 +132,54 @@ export function fitToKcal(plan: Plan, targetKcal: number): FitResult {
   const after = scaled.meals.reduce((s, m) => s + itemsTotals(defaultOption(m).items).kcal, 0);
   return { plan: scaled, factor, before, after };
 }
+
+/** Multiplica as quantidades (g) dos itens por um fator, com o mesmo arredondamento do fitToKcal. "À vontade" não muda. */
+export function scaleItems(items: PlanItem[], factor: number): PlanItem[] {
+  return items.map((i) => (i.free || i.grams == null ? i : { ...i, grams: Math.max(1, round(i.grams * factor)), qty: null }));
+}
+
+/**
+ * Em cada refeição, ajusta as opções alternativas para ficarem com as kcal da opção padrão (que é a primeira).
+ * Assim trocar de opção no dia não muda o total do dia. Devolve o plano e, por opção, o fator aplicado.
+ */
+export function balanceOptions(plan: Plan): { plan: Plan; factors: { mealId: string; optionId: string; factor: number }[] } {
+  const factors: { mealId: string; optionId: string; factor: number }[] = [];
+  const meals = plan.meals.map((m) => {
+    const def = defaultOption(m);
+    const target = itemsTotals(def.items).kcal;
+    return {
+      ...m,
+      options: m.options.map((o) => {
+        if (o.id === def.id || target <= 0) return o;
+        const k = itemsTotals(o.items).kcal;
+        if (k <= 0) return o;
+        const factor = target / k;
+        factors.push({ mealId: m.id, optionId: o.id, factor });
+        return { ...o, items: scaleItems(o.items, factor) };
+      }),
+    };
+  });
+  return { plan: { ...plan, meals }, factors };
+}
+
+export interface DraftMeal {
+  name: string;
+  time: string;
+  note?: string | null;
+  /** A primeira opção vira a padrão. */
+  options: { label: string; items: PlanItem[] }[];
+}
+
+/** Monta um plano completo a partir do rascunho do agente (ids novos; refeições ordenadas por horário). */
+export function planFromDraft(name: string, meals: DraftMeal[], now = new Date()): Plan {
+  const ordered = [...meals].sort((a, b) => a.time.localeCompare(b.time));
+  return {
+    name: name.trim() || 'Meu plano',
+    prescribedOn: null,
+    createdAt: now.toISOString(),
+    meals: ordered.map((m) => {
+      const options = m.options.map((o, i) => ({ id: uid('o'), label: o.label.trim() || `Opção ${i + 1}`, pdf: null, items: o.items.map((it) => ({ ...it, id: uid('i') })) }));
+      return { id: uid('m'), name: m.name, time: m.time, note: m.note ?? null, defaultOptionId: options[0].id, rules: [], options };
+    }),
+  };
+}

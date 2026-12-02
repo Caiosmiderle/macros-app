@@ -51,7 +51,7 @@ export const SETTING_DEFAULTS: SettingsShape = {
   prepRules: { ...DEFAULT_SHELF, wastePct: 5 },
   chatSummary: '',
   chatSummarizedUpTo: 0,
-  maxOutputTokens: 1024,
+  maxOutputTokens: 4096,
   favoriteSuggestions: [],
 };
 
@@ -67,7 +67,7 @@ function clean<K extends keyof SettingsShape>(key: K, value: unknown): SettingsS
   }
   if (key === 'maxOutputTokens') {
     const n = typeof value === 'number' ? value : NaN;
-    return (Number.isFinite(n) ? Math.min(2048, Math.max(256, Math.round(n))) : 1024) as SettingsShape[K];
+    return (Number.isFinite(n) ? Math.min(8192, Math.max(256, Math.round(n))) : 4096) as SettingsShape[K];
   }
   if (key === 'marmitaSlots') {
     const r = z.array(z.object({ mealId: z.string(), optionId: z.string() })).safeParse(value);

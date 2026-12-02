@@ -17,7 +17,7 @@ import { usePinnedScroll } from './usePinnedScroll';
 import { useOnline } from '../../lib/useOnline';
 import { MessageCircle } from 'lucide-react';
 
-const STARTERS = ['Quero ajustar minha dieta', 'Revisar minha meta de calorias', 'Montar uma opção de ceia com mais proteína'];
+const STARTERS = ['Montar minha dieta do zero', 'Quero ajustar minha dieta', 'Revisar minha meta de calorias', 'Montar uma opção de ceia com mais proteína'];
 
 export function ChatPage() {
   const messages = useMessages();
@@ -93,7 +93,7 @@ export function ChatPage() {
       <div className="chat__list" ref={ref} onScroll={onScroll} role="log" aria-live="polite" aria-label="Conversa com a nutricionista">
         {messages.length === 0 && !busy && (
           <div className="stack">
-            <EmptyState icon={MessageCircle} title="Converse com sua nutricionista" text="Ela pergunta uma coisa por vez, usa seu perfil e seu plano, e só propõe mudanças: quem aprova é você." />
+            <EmptyState icon={MessageCircle} title="Converse com sua nutricionista" text="Ela faz as perguntas como numa consulta, uma por vez, e monta a dieta do zero ou ajusta a que você já tem. Só propõe: quem aprova é você." />
             <Notice tone="info">As mensagens, o perfil e o plano vão para a Anthropic pela sua chave para a IA responder. Os números vêm sempre do app.</Notice>
             <div className="chip-row">
               {STARTERS.map((s) => (
@@ -104,13 +104,22 @@ export function ChatPage() {
             </div>
           </div>
         )}
-        {messages.map((m) => (
+        {messages.map((m, i) => (
           <div key={m.id} className="stack">
             <MessageBubble m={m} />
             {(m.proposalIds ?? []).map((id) => {
               const p = proposals.get(id);
               return p ? <ProposalCard key={id} proposal={p} plan={plan} /> : null;
             })}
+            {i === messages.length - 1 && !busy && m.role === 'assistant' && m.quickReplies?.length ? (
+              <div className="chip-row" role="group" aria-label="Respostas rápidas">
+                {m.quickReplies.map((q) => (
+                  <Chip key={q} onClick={() => void send(q)} disabled={!online}>
+                    {q}
+                  </Chip>
+                ))}
+              </div>
+            ) : null}
           </div>
         ))}
         {busy && <TypingIndicator />}

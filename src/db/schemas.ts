@@ -285,6 +285,8 @@ export const ChatMessageSchema = z.object({
   createdAt: isoDateTime,
   /** Propostas criadas nesta resposta do agente. */
   proposalIds: z.array(z.string()).optional(),
+  /** Respostas rápidas sugeridas pelo agente quando ele faz uma pergunta (toque para responder). */
+  quickReplies: z.array(z.string().max(80)).max(6).optional(),
 });
 export type ChatMessage = z.infer<typeof ChatMessageSchema>;
 
@@ -325,6 +327,8 @@ export const ProposalPayloadSchema = z.discriminatedUnion('kind', [
     }),
   }),
   z.object({ kind: z.literal('scale'), targetKcal: z.number().positive() }),
+  /** Plano inteiro montado do zero (vira o plano ativo; o anterior fica guardado para desfazer). */
+  z.object({ kind: z.literal('plan'), plan: PlanSchema }),
 ]);
 export type ProposalPayload = z.infer<typeof ProposalPayloadSchema>;
 
@@ -343,6 +347,9 @@ export const ProposalSchema = z.object({
   partAfter: ProposalTotalsSchema.nullable(),
   /** Plano antes da aprovação, para desfazer. */
   prevPlan: z.unknown().nullable().optional(),
+  /** Só para kind 'plan': id do plano criado ao aprovar e do que estava ativo antes (para desfazer). */
+  createdPlanId: z.number().int().nullable().optional(),
+  prevActivePlanId: z.number().int().nullable().optional(),
 });
 export type Proposal = z.infer<typeof ProposalSchema>;
 

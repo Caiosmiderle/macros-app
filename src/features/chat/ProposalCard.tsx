@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { ArrowLeftRight, Check, X } from 'lucide-react';
-import { approveProposal, previewProposal, refreshProposal, rejectProposal, undoProposal } from '../../ai/proposals';
+import { approveProposal, EMPTY_PLAN, previewProposal, refreshProposal, rejectProposal, undoProposal } from '../../ai/proposals';
 import type { Plan, PlanItem, Proposal, ProposalTotals } from '../../db/schemas';
 import { fmt, fmtSigned, fmtTrim } from '../../lib/format';
-import { itemMacros } from '../../plan/totals';
+import { defaultOption, itemMacros, optionTotals } from '../../plan/totals';
 import { Badge, Button, Card, Notice, useSnackbar } from '../../ui';
 import { replaceItemInPayload } from './proposalItems';
 import { SubstituteSheet } from '../plan/SubstituteSheet';
@@ -34,16 +34,24 @@ export function ProposalCard({ proposal, plan }: { proposal: Proposal; plan: Pla
   const [swap, setSwap] = useState<PlanItem | null>(null);
   const [busy, setBusy] = useState(false);
   const pending = proposal.status === 'pending';
-  const view = plan ? previewProposal(plan, proposal) : { dayBefore: proposal.dayBefore, dayAfter: proposal.dayAfter, stale: 'Sem plano ativo.' };
   const p = proposal.payload;
+  const isPlan = p.kind === 'plan';
+  const stored = { dayBefore: proposal.dayBefore, dayAfter: proposal.dayAfter, stale: null as string | null };
+  // Plano novo: antes = plano de agora (ou nada); depois de decidido, vale o que foi guardado na proposta.
+  const view = isPlan ? (pending ? previewProposal(plan ?? EMPTY_PLAN, proposal) : stored) : plan ? previewProposal(plan, proposal) : { ...stored, stale: 'Sem plano ativo.' };
   const items = p.kind === 'option' ? p.items : [];
 
   async function approve() {
     setBusy(true);
     const r = await approveProposal(proposal.id);
     setBusy(false);
-    if (r.ok) snack.show({ message: 'Aprovado: o plano foi atualizado.', actionLabel: 'Desfazer', duration: 8000, onAction: () => void undoProposal(proposal.id) });
+    if (r.ok) snack.show({ message: isPlan ? 'Plano criado e ativado.' : 'Aprovado: o plano foi atualizado.', actionLabel: 'Desfazer', duration: 8000, onAction: () => void undo() });
     else snack.show({ message: r.reason, duration: 6000 });
+  }
+
+  async function undo() {
+    const ok = await undoProposal(proposal.id);
+    if (!ok) snack.show({ message: 'Não dá mais para desfazer: o plano foi alterado depois.', duration: 6000 });
   }
 
   return (
@@ -59,6 +67,25 @@ export function ProposalCard({ proposal, plan }: { proposal: Proposal; plan: Pla
 
         {proposal.partAfter && <Compare label={p.kind === 'substitution' ? 'Item' : 'Opção'} before={proposal.partBefore ?? { kcal: 0, proteinG: 0, carbG: 0, fatG: 0 }} after={proposal.partAfter} />}
         <Compare label="Total do dia (combinação padrão)" before={view.dayBefore} after={view.dayAfter} />
+
+        {p.kind === 'plan' && (
+          <div>
+            <p className="field__label">Refeições</p>
+            {p.plan.meals.map((m) => {
+              const def = defaultOption(m);
+              return (
+                <div className="list-item" key={m.id}>
+                  <div className="grow">
+                    <p className="strong">{m.time} · {m.name} <span className="muted num">({fmt(optionTotals(def).kcal)} kcal)</span></p>
+                    <p className="muted clamp-2">{def.items.map((it) => `${it.name} ${fmtTrim(it.grams ?? 0)} ${it.unit}`).join(', ')}</p>
+                    {m.options.length > 1 && <p className="muted">+ {m.options.length - 1} {m.options.length === 2 ? 'opção' : 'opções'}: {m.options.slice(1).map((o) => o.label).join(', ')}</p>}
+                  </div>
+                </div>
+              );
+            })}
+            {plan && pending && <Notice tone="info">O plano atual fica guardado: dá para desfazer logo depois de aprovar.</Notice>}
+          </div>
+        )}
 
         {p.kind === 'option' && (
           <div>
@@ -87,7 +114,7 @@ export function ProposalCard({ proposal, plan }: { proposal: Proposal; plan: Pla
             </Button>
           </div>
         ) : proposal.status === 'approved' ? (
-          <Button block onClick={() => void undoProposal(proposal.id)}>
+          <Button block onClick={() => void undo()}>
             Desfazer aprovação
           </Button>
         ) : null}

@@ -12,6 +12,8 @@ import { getSetting } from '../db/settings';
 import { savePreference } from '../db/chatRepo';
 import { applySwap, calculatedOptions, mergeOptions, prescribedOptions, type Restrictions, type SwapOption, type Swappable } from '../plan/substitution';
 import { dayTotalFor, defaultOption, itemMacros, optionTotals } from '../plan/totals';
+import { balanceOptions, fitToKcal, planFromDraft } from '../plan/ops';
+import { rejectProposal } from './proposals';
 import type { ToolDef } from './client';
 
 const uid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-3)}`;
@@ -27,9 +29,11 @@ export interface ToolCtx {
   restrictions(): Promise<Restrictions>;
   calcPool(): ReturnType<typeof buildCalcPool>;
   savePreference(p: Pick<Preference, 'kind' | 'text'>): Promise<{ saved: boolean }>;
-  makeProposal(plan: Plan, input: Parameters<typeof createProposal>[1]): Promise<Proposal>;
+  makeProposal(plan: Plan | null, input: Parameters<typeof createProposal>[1]): Promise<Proposal>;
   /** Propostas criadas neste turno (o chat mostra os cards). */
   created: string[];
+  /** Pergunta feita ao usuário neste turno (ask_user). Quando preenchida, o agente para e espera a resposta. */
+  question: { text: string; options: string[] } | null;
 }
 
 export async function makeAppToolCtx(): Promise<ToolCtx> {
@@ -64,12 +68,30 @@ export async function makeAppToolCtx(): Promise<ToolCtx> {
     savePreference,
     makeProposal: createProposal,
     created: [],
+    question: null,
   };
 }
 
 const ItemInput = z.object({ key: z.string().min(3), grams: z.number().positive().max(5000) });
 
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DraftOption = z.object({ label: z.string().min(1).max(60), items: z.array(ItemInput).min(1).max(14) });
+const DraftMealInput = z.object({
+  name: z.string().min(2).max(40),
+  time: z.string().regex(TIME, 'use HH:MM, ex.: 07:30'),
+  note: z.string().max(200).optional(),
+  options: z.array(DraftOption).min(1).max(4),
+});
+
 const schemas = {
+  ask_user: z.object({ question: z.string().min(3).max(400), options: z.array(z.string().min(1).max(80)).max(6).optional() }),
+  propose_new_plan: z.object({
+    plan_name: z.string().min(2).max(60).optional(),
+    reason: z.string().min(3).max(600),
+    meals: z.array(DraftMealInput).min(2).max(8),
+    fit_to_target: z.boolean().optional(),
+    preview_only: z.boolean().optional(),
+  }),
   get_profile: z.object({}).strict(),
   get_plan: z.object({}).strict(),
   search_food: z.object({ query: z.string().min(2).max(80), limit: z.number().int().min(1).max(10).optional() }),
@@ -92,7 +114,10 @@ export type ToolName = keyof typeof schemas;
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const itemsSchema = { type: 'array', items: obj({ key: { type: 'string', description: 'Chave do alimento (ex.: taco:3), vinda de search_food' }, grams: { type: 'number', description: 'Quantidade em gramas (ou ml)' } }, ['key', 'grams']) };
 
+const draftItemsSchema = itemsSchema;
 export const TOOL_DEFS: ToolDef[] = [
+  { name: 'ask_user', description: 'Faz UMA pergunta ao usuário e encerra seu turno até ele responder (como um nutricionista na consulta). Ofereça de 2 a 5 opções curtas quando a resposta for de escolha (aparecem como botões; o usuário ainda pode digitar outra coisa); sem opções para resposta livre (ex.: peso, horário). Depois de chamar, não escreva mais nada além de uma frase curta introdutória.', input_schema: obj({ question: { type: 'string' }, options: { type: 'array', items: { type: 'string' }, description: 'Respostas rápidas (opcional)' } }, ['question']) },
+  { name: 'propose_new_plan', description: 'PROPÕE um plano alimentar COMPLETO do zero (2 a 8 refeições, 1 a 4 opções cada; a primeira opção é a padrão). Você escolhe os alimentos (chaves de search_food) e as quantidades iniciais em gramas; o app ESCALA as quantidades para bater a meta de kcal do perfil, iguala as opções de cada refeição e calcula todos os totais. Não altera nada: o usuário aprova ou rejeita (e pode desfazer). Use preview_only para só conferir os totais antes de propor. Se os totais ficarem longe da meta de proteína, ajuste os alimentos e chame de novo.', input_schema: obj({ plan_name: { type: 'string' }, reason: { type: 'string', description: 'Resumo da lógica do plano em 2 a 4 frases' }, meals: { type: 'array', items: obj({ name: { type: 'string' }, time: { type: 'string', description: 'HH:MM' }, note: { type: 'string' }, options: { type: 'array', items: obj({ label: { type: 'string' }, items: draftItemsSchema }, ['label', 'items']) } }, ['name', 'time', 'options']) }, fit_to_target: { type: 'boolean', description: 'Padrão true: escala para a meta de kcal do perfil' }, preview_only: { type: 'boolean', description: 'true: só calcula e devolve os totais, sem criar proposta' } }, ['reason', 'meals']) },
   { name: 'get_profile', description: 'Lê o perfil do usuário e as METAS já calculadas pelo app (kcal, proteína, carbo, gordura, gasto, ritmo, avisos). Use antes de propor qualquer coisa.', input_schema: obj({}) },
   { name: 'get_plan', description: 'Lê o plano alimentar atual: refeições, opções, itens com quantidades e totais calculados, e o total do dia na combinação padrão.', input_schema: obj({}) },
   { name: 'search_food', description: 'Busca alimentos na base TACO e nos alimentos cadastrados. Devolve chave, nome e valores por 100 g. Se não achar, diga que não existe na base; nunca invente valores.', input_schema: obj({ query: { type: 'string' }, limit: { type: 'integer' } }, ['query']) },
@@ -161,6 +186,73 @@ export async function executeTool(name: string, input: unknown, ctx: ToolCtx): P
 
   try {
     switch (name as ToolName) {
+      case 'ask_user': {
+        const d = data as unknown as z.infer<typeof schemas.ask_user>;
+        ctx.question = { text: d.question, options: (d.options ?? []).slice(0, 6) };
+        return ok({ pergunta_enviada: true, instrucao: 'A pergunta foi mostrada ao usuário. Encerre agora sua resposta e espere ele responder.' });
+      }
+      case 'propose_new_plan': {
+        const d = data as unknown as z.infer<typeof schemas.propose_new_plan>;
+        const prof = (await ctx.getProfileSummary()) as { targets?: { kcal: number; proteinG: number; carbG: number; fatG: number } } | null;
+        const targets = prof?.targets;
+        if (!targets) return fail('Sem metas: o usuário precisa preencher o perfil (Perfil) antes de montar a dieta.');
+        const draft = [];
+        for (const m of d.meals) {
+          const options = [];
+          for (const o of m.options) {
+            const items = await toPlanItems(o.items, ctx);
+            if (!items.ok) return fail(`${m.name} / ${o.label}: ${items.error}`);
+            options.push({ label: o.label, items: items.items });
+          }
+          draft.push({ name: m.name, time: m.time, note: m.note ?? null, options });
+        }
+        let plan = planFromDraft(d.plan_name ?? 'Meu plano', draft);
+        const rawKcal = dayTotalFor(plan).kcal;
+        if (rawKcal <= 0) return fail('As quantidades escolhidas somam 0 kcal. Confira as chaves e as gramas.');
+        let factor = 1;
+        if (d.fit_to_target !== false) {
+          const fit = fitToKcal(plan, targets.kcal);
+          factor = fit.factor;
+          if (factor < 0.6 || factor > 1.6) {
+            return fail(`Suas quantidades iniciais somam ${r0(rawKcal)} kcal e a meta é ${targets.kcal} kcal: o ajuste automático exigiria multiplicar tudo por ${r1(factor)}x, o que distorce o plano. Refaça as quantidades perto da meta (${targets.kcal} kcal/dia) e chame de novo.`);
+          }
+          plan = fit.plan;
+        }
+        const bal = balanceOptions(plan);
+        plan = bal.plan;
+        const day = dayTotalFor(plan);
+        const diff = (a: number, b: number) => r0(a - b);
+        const warnings: string[] = [];
+        if (day.proteinG < targets.proteinG * 0.9) warnings.push(`Proteína do dia (${r0(day.proteinG)} g) está abaixo da meta (${targets.proteinG} g): aumente fontes de proteína e chame de novo.`);
+        if (day.fatG > targets.fatG * 1.3) warnings.push(`Gordura do dia (${r0(day.fatG)} g) está bem acima da meta (${targets.fatG} g).`);
+        const bigAdjust = bal.factors.filter((f) => f.factor < 0.6 || f.factor > 1.6).length;
+        if (bigAdjust) warnings.push(`${bigAdjust} opção(ões) alternativa(s) precisaram de ajuste grande (mais de 40%) para igualar a opção padrão da refeição: troque por alimentos mais parecidos em calorias.`);
+        const result = {
+          metas: targets,
+          totalDoDia: { kcal: r0(day.kcal), proteinaG: r0(day.proteinG), carboG: r0(day.carbG), gorduraG: r0(day.fatG) },
+          diferencaParaMeta: { kcal: diff(day.kcal, targets.kcal), proteinaG: diff(day.proteinG, targets.proteinG), carboG: diff(day.carbG, targets.carbG), gorduraG: diff(day.fatG, targets.fatG) },
+          fatorDeAjuste: r1(factor * 100) / 100,
+          refeicoes: plan.meals.map((m) => {
+            const t = optionTotals(defaultOption(m));
+            return { nome: m.name, horario: m.time, opcoes: m.options.length, kcalOpcaoPadrao: r0(t.kcal), proteinaG: r0(t.proteinG) };
+          }),
+          avisos: warnings,
+        };
+        if (d.preview_only) return ok({ ...result, status: 'simulação: nada foi criado. Ajuste se houver avisos; senão chame de novo sem preview_only.' });
+        // Uma única proposta de plano por vez no turno: a anterior (ainda pendente) é descartada.
+        for (const id of ctx.created.splice(0)) {
+          const old = await db.proposals.get(id);
+          if (old?.payload.kind === 'plan') await rejectProposal(id);
+          else ctx.created.push(id);
+        }
+        const prop = await ctx.makeProposal((await ctx.getPlan()) ?? null, {
+          title: `Plano novo: ${plan.name} (${r0(day.kcal)} kcal)`,
+          reason: d.reason,
+          payload: { kind: 'plan', plan },
+        });
+        ctx.created.push(prop.id);
+        return ok({ ...result, proposta: prop.id, status: 'pendente (o usuário precisa aprovar; o plano atual, se houver, fica guardado para desfazer)' });
+      }
       case 'get_profile': {
         const p = await ctx.getProfileSummary();
         if (!p) return fail('O usuário ainda não preencheu o perfil. Peça para preencher em Perfil.');
@@ -169,7 +261,7 @@ export async function executeTool(name: string, input: unknown, ctx: ToolCtx): P
       }
       case 'get_plan': {
         const plan = await ctx.getPlan();
-        return plan ? ok(compactPlan(plan)) : fail('Não há plano ativo. O usuário pode criar um do zero ou importar na aba Plano.');
+        return plan ? ok(compactPlan(plan)) : fail('Não há plano ativo ainda. Se o usuário quer montar a dieta, conduza a consulta (ask_user) e depois use propose_new_plan.');
       }
       case 'search_food': {
         const d = data as unknown as { query: string; limit?: number };

@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, Download, KeyRound, Search, ShieldCheck, Trash2 } from 'lucide-react';
+import { ChevronLeft, Download, KeyRound, RefreshCw, Search, ShieldCheck, Trash2 } from 'lucide-react';
 import { exportBackupJson, daysSinceBackup } from '../db/backup';
 import { deleteApiKey, isPlausibleApiKey, saveApiKey, useApiKeyMask } from '../db/secrets';
 import { DEFAULT_MODEL, setSetting, useSetting, type TextSize } from '../db/settings';
 import { loadTaco, searchFoods, type TacoData } from '../data/taco';
 import { downloadText } from '../lib/download';
 import { applyTextSize } from '../lib/textSize';
+import { forceUpdate } from '../lib/forceUpdate';
+import { useOnline } from '../lib/useOnline';
 import { todayISO } from '../domain/dates';
 import { fmt } from '../lib/format';
 import { Badge, BottomSheet, Button, Card, CardTitle, Notice, PageHeader, Select, Tabs, TextInput, useSnackbar } from '../ui';
@@ -36,10 +38,36 @@ export function Settings() {
       <BackupCard />
       <StorageCard />
       <FoodBaseCard />
+      <UpdateCard />
       <Card>
         <p className="muted">Macros v{__APP_VERSION__} · Tudo fica neste aparelho. Sem contas, sem analytics, sem scripts de terceiros.</p>
       </Card>
     </>
+  );
+}
+
+function UpdateCard() {
+  const online = useOnline();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Card>
+      <div className="stack">
+        <CardTitle hint="Se o app parecer na versão antiga, isto apaga o cache do app e baixa tudo de novo. Seu plano, diário, chat e chave não são apagados.">Atualização do app</CardTitle>
+        <p className="muted num">Versão instalada: v{__APP_VERSION__}</p>
+        {!online && <Notice tone="warn">Sem internet: conecte-se para atualizar.</Notice>}
+        <Button
+          icon={RefreshCw}
+          block
+          disabled={busy || !online}
+          onClick={() => {
+            setBusy(true);
+            void forceUpdate();
+          }}
+        >
+          {busy ? 'Atualizando…' : 'Forçar atualização'}
+        </Button>
+      </div>
+    </Card>
   );
 }
 

@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Flame, Scale } from 'lucide-react';
+import { Flame, ListChecks, Scale } from 'lucide-react';
 import { cookBatch } from '../../db/prepRepo';
 import { todayISO } from '../../domain/dates';
 import { fmt, fmtTrim, fmtWeight, dayLabel } from '../../lib/format';
 import { optionItems, datesFrom, demandInputs, splitSlots, uncoveredSlots } from '../../prep/plan';
 import { aggregateDemand, bestHorizon, marmitaCost } from '../../prep/purchase';
 import { splitStorage } from '../../prep/shelf';
-import { AnimatedNumber, Badge, Button, Card, CardTitle, Checkbox, Chip, DateInput, EmptyState, Notice, useSnackbar } from '../../ui';
+import { DigitSwap, Badge, Button, Card, CardTitle, Checkbox, Chip, DateInput, EmptyState, Notice, useSnackbar } from '../../ui';
 import { CalibrateSheet } from './CalibrateSheet';
+import { PrepWizard } from './PrepWizard';
 import type { Prep } from './usePrep';
 
 const HORIZONS = [3, 4, 5, 6, 7];
@@ -17,6 +18,7 @@ export function PreparoTab({ prep, onCooked }: { prep: Prep; onCooked: () => voi
   const [cookDate, setCookDate] = useState(todayISO());
   const [days, setDays] = useState(5);
   const [separated, setSeparated] = useState<Set<string>>(new Set()); // ingredientes já pesados nesta ficha
+  const [wizard, setWizard] = useState(false);
   const [calibrate, setCalibrate] = useState<{ key: string; name: string; factor: number } | null>(null);
   const snack = useSnackbar();
 
@@ -98,8 +100,11 @@ export function PreparoTab({ prep, onCooked }: { prep: Prep; onCooked: () => voi
           <Card>
             <div className="stack">
               <CardTitle hint="Cru a separar e cozido total, por ingrediente (já com margem de perda). Marque o que já pesou.">Ficha de preparo</CardTitle>
+              <Button icon={ListChecks} block onClick={() => setWizard(true)}>
+                Passo a passo
+              </Button>
               <p className="muted num">
-                <AnimatedNumber value={calc.demand.filter((d) => separated.has(d.key)).length} /> de {calc.demand.length} separados
+                <DigitSwap value={calc.demand.filter((d) => separated.has(d.key)).length} /> de {calc.demand.length} separados
               </p>
               {calc.demand.map((d) => (
                 <div className="list-item" key={d.key}>
@@ -168,6 +173,27 @@ export function PreparoTab({ prep, onCooked }: { prep: Prep; onCooked: () => voi
           </Button>
         </>
       )}
+      <PrepWizard
+        open={wizard}
+        onClose={() => setWizard(false)}
+        steps={calc.demand.map((d) => ({ key: d.key, name: d.name, rawG: d.rawG, servedG: d.servedG, noCook: !!d.yield.raw, factorText: `${fmt(d.yield.factor, 2)}×`, missingFactor: !!d.yield.missing }))}
+        separated={separated}
+        onToggle={(key, v) =>
+          setSeparated((prev) => {
+            const n = new Set(prev);
+            if (v) n.add(key);
+            else n.delete(key);
+            return n;
+          })
+        }
+        pots={types.map((t) => ({
+          title: mealName(t.mealId),
+          count: calc.toCook.filter((s) => s.mealId === t.mealId && s.optionId === t.optionId).length,
+          lines: optionItems(plan, t.mealId, t.optionId).map((i) => `${i.name}: ${fmtTrim(i.grams!)} ${i.unit}`),
+        }))}
+        onCook={() => void cook()}
+        canCook={calc.toCook.length > blocked.length}
+      />
       <CalibrateSheet target={calibrate} onClose={() => setCalibrate(null)} />
     </>
   );

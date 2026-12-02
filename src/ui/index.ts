@@ -19,3 +19,7 @@ export { Collapsible } from './Collapsible';
 export { Checkbox } from './Checkbox';
 export { SwipeRow } from './SwipeRow';
 export { Sparkline } from './Sparkline';
+export { Switch } from './Switch';
+export { DigitSwap } from './DigitSwap';
+export { Donut } from './Donut';
+export { HeatCalendar } from './HeatCalendar';

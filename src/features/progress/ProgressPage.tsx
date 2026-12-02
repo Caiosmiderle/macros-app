@@ -9,7 +9,8 @@ import { trendAdvice } from '../../domain/trendAdvice';
 import { BODY_COMP_MAX_AGE_DAYS } from '../../domain/energy';
 import { fmt, fmtTrim, formatDateShort } from '../../lib/format';
 import { useProfileData } from '../../lib/useProfileData';
-import { Badge, Button, Card, CardTitle, Chip, EmptyState, Notice, PageHeader, Tabs } from '../../ui';
+import { adherenceLevel, macroShare, type HeatCell } from '../../domain/consistency';
+import { Badge, Button, Card, CardTitle, Chip, Donut, EmptyState, HeatCalendar, Notice, PageHeader, Tabs } from '../../ui';
 import { BarChart } from './BarChart';
 import { LineChart } from './LineChart';
 import { RealExpenditureCard } from './RealExpenditureCard';
@@ -35,6 +36,7 @@ export function ProgressPage() {
   const ma = useMemo(() => movingAverage(weights, 7), [weights]);
   const old = bodyComps.filter((b) => daysBetween(b.date, today) >= BODY_COMP_MAX_AGE_DAYS && b.date >= from);
   const daily = useDaily(addDays(today, -(span - 1)), today);
+  const heat = useDaily(addDays(today, -34), today); // 5 semanas
 
   const advice = profile ? trendAdvice({ weights, weeklyPacePct: profile.weeklyPacePct, weightKg: profile.weightKg, today }) : null;
   const last = weights[weights.length - 1];
@@ -166,7 +168,72 @@ export function ProgressPage() {
           </div>
         </Card>
       )}
+      {tab === 'kcal' && daily && daily.some((d) => d.totals) && <MacroDonutCard days={daily} span={span} />}
+      {tab === 'kcal' && heat && <ConsistencyCard days={heat} target={calc ? calc.pace.target : null} />}
       <WeighInSheet open={weighOpen} onClose={() => setWeighOpen(false)} />
     </>
+  );
+}
+
+/** De onde vêm as calorias: média dos dias registrados no período, por macro (4/4/9). */
+function MacroDonutCard({ days, span }: { days: ReturnType<typeof useDaily> & object; span: number }) {
+  const logged = days.filter((d) => d.totals);
+  const n = logged.length;
+  const avg = {
+    proteinG: logged.reduce((a, d) => a + (d.totals?.proteinG ?? 0), 0) / n,
+    carbG: logged.reduce((a, d) => a + (d.totals?.carbG ?? 0), 0) / n,
+    fatG: logged.reduce((a, d) => a + (d.totals?.fatG ?? 0), 0) / n,
+  };
+  const share = macroShare(avg);
+  if (!share) return null;
+  const rows = [
+    { tone: 'protein' as const, label: 'Proteína', pct: share.proteinPct, g: avg.proteinG },
+    { tone: 'carb' as const, label: 'Carboidrato', pct: share.carbPct, g: avg.carbG },
+    { tone: 'fat' as const, label: 'Gordura', pct: share.fatPct, g: avg.fatG },
+  ];
+  return (
+    <Card>
+      <div className="stack">
+        <CardTitle hint={`Média de ${n} dia(s) registrado(s) nos últimos ${span} dias. Calculado com 4 kcal/g de proteína e carboidrato e 9 kcal/g de gordura.`}>De onde vêm as calorias</CardTitle>
+        <div className="row">
+          <Donut segments={rows.map((r) => ({ tone: r.tone, pct: r.pct, label: r.label }))} ariaLabel={rows.map((r) => `${r.label} ${r.pct}%`).join(', ')}>
+            <span className="mid-num num">{fmt(share.kcal)}</span>
+            <span className="muted">kcal/dia</span>
+          </Donut>
+          <div className="stack stack--tight grow">
+            {rows.map((r) => (
+              <p key={r.tone} className="num">
+                <span className={`macro-stat__dot macro-stat--${r.tone} dot-inline`} />
+                {r.label}: <strong>{r.pct}%</strong> <span className="muted">· {fmt(r.g)} g</span>
+              </p>
+            ))}
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/** Constância das últimas 5 semanas: um quadrado por dia, mais escuro quanto mais perto da meta. */
+function ConsistencyCard({ days, target }: { days: NonNullable<ReturnType<typeof useDaily>>; target: number | null }) {
+  const cells: HeatCell[] = days.map((d) => ({ date: d.date, level: adherenceLevel(d.totals ? d.totals.kcal : null, target), day: Number(d.date.slice(8, 10)) }));
+  const onTarget = cells.filter((c) => c.level === 2).length;
+  const logged = cells.filter((c) => c.level > 0).length;
+  return (
+    <Card>
+      <div className="stack">
+        <CardTitle hint="Cada quadrado é um dia. Dia sem registro fica vazio, não conta como falha.">Constância</CardTitle>
+        <p className="num">
+          <strong>{onTarget}</strong> dia(s) dentro de ±10% da meta · {logged} registrado(s) em {cells.length}
+        </p>
+        <HeatCalendar cells={cells} ariaLabel={`Constância dos últimos ${cells.length} dias: ${onTarget} dentro da meta, ${logged} registrados`} />
+        <div className="heat-legend">
+          <span><span className="heat-legend__swatch heat__cell--0" />sem registro</span>
+          <span><span className="heat-legend__swatch heat__cell--1" />registrou</span>
+          <span><span className="heat-legend__swatch heat__cell--2" />na meta</span>
+        </div>
+        {target == null && <Notice tone="info">Defina seu perfil para ver quais dias ficaram na meta.</Notice>}
+      </div>
+    </Card>
   );
 }

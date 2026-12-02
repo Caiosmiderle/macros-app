@@ -24,6 +24,7 @@ export function TypingIndicator() {
         <span />
         <span />
         <span />
+        <em className="typing__text shimmer" aria-hidden="true">Pensando…</em>
       </div>
     </div>
   );

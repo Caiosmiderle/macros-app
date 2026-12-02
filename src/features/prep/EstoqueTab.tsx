@@ -4,7 +4,7 @@ import type { Marmita } from '../../db/schemas';
 import { todayISO } from '../../domain/dates';
 import { dayLabel, fmtTrim } from '../../lib/format';
 import { fifoPick, freshness } from '../../prep/shelf';
-import { Badge, Button, Card, CopyButton, EmptyState, Icon, SwipeRow, useSnackbar } from '../../ui';
+import { Badge, Button, Card, CopyButton, DigitSwap, EmptyState, Icon, SwipeRow, useSnackbar } from '../../ui';
 import { Package } from 'lucide-react';
 import type { Prep } from './usePrep';
 
@@ -37,7 +37,7 @@ export function EstoqueTab({ prep }: { prep: Prep }) {
   return (
     <>
       <Card>
-        <p className="muted">{ready.length} marmita(s) no estoque</p>
+        <p className="muted"><DigitSwap value={ready.length} /> marmita(s) no estoque</p>
         <p className="muted">Para registrar no diário e baixar do estoque ao mesmo tempo, use o botão "Comi" na tela Hoje.</p>
       </Card>
       {ready.map((m) => {

@@ -9,7 +9,7 @@ import { useProfileData } from '../../lib/useProfileData';
 import { compareToPdf } from '../../plan/validate';
 import { planSummaryText } from '../../plan/text';
 import { dayTotalFor, defaultOption, itemMacros, optionTotals } from '../../plan/totals';
-import { AnimatedNumber, Badge, Bar, Button, Card, CardTitle, Chip, Collapsible, CopyButton, EmptyState, HoldButton, Notice, PageHeader, useSnackbar } from '../../ui';
+import { AnimatedNumber, SwipeRow, Badge, Bar, Button, Card, CardTitle, Chip, Collapsible, CopyButton, EmptyState, HoldButton, Notice, PageHeader, useSnackbar } from '../../ui';
 import { FitSheet, MealEditSheet } from './PlanBuilderSheets';
 import { replaceInPlan } from '../../plan/swapApply';
 import { SubstituteSheet } from './SubstituteSheet';
@@ -252,8 +252,9 @@ function MealPanel({
           <div>
             {opt.items.map((it) => {
               const m = itemMacros(it);
-              return (
-                <div className="list-item" key={it.id}>
+              const canSwap = !sorting && !it.free && it.grams != null;
+              const row = (
+                <div className="list-item">
                 <button type="button" className="list-btn grow" onClick={() => onEditItem(opt.id, it.id)} aria-label={`Editar ${it.name}`}>
                   <div className="grow">
                     <p className="strong clamp-2">{it.name}</p>
@@ -275,6 +276,13 @@ function MealPanel({
                   <Button variant="quiet" icon={ArrowLeftRight} aria-label={`Substituir ${it.name}`} disabled={it.free || it.grams == null} onClick={() => onSwapItem(opt.id, it)} />
                 )}
                 </div>
+              );
+              return canSwap ? (
+                <SwipeRow key={it.id} actionLabel="Trocar" tone="accent" onAction={() => onSwapItem(opt.id, it)}>
+                  {row}
+                </SwipeRow>
+              ) : (
+                <div key={it.id}>{row}</div>
               );
             })}
           </div>

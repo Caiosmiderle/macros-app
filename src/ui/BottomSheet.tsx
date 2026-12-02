@@ -25,7 +25,20 @@ export function BottomSheet({ open, title, onClose, children, footer, auto }: Pr
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const [drag, setDrag] = useState(0);
+  // presença: a sheet continua montada por 180 ms para a animação de saída (com o último conteúdo, sem piscar vazio)
+  const [mounted, setMounted] = useState(open);
+  const lastChildren = useRef({ children, footer, title });
+  if (open) lastChildren.current = { children, footer, title };
   const dragStart = useRef<{ y: number; t: number } | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      return;
+    }
+    const t = window.setTimeout(() => setMounted(false), 180);
+    return () => window.clearTimeout(t);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -65,7 +78,8 @@ export function BottomSheet({ open, title, onClose, children, footer, auto }: Pr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  if (!open) return null;
+  if (!open && !mounted) return null;
+  const shown = open ? { children, footer, title } : lastChildren.current;
 
   // Arrastar o cabeçalho para baixo fecha; o botão Fechar e o backdrop continuam sendo o caminho principal.
   const down = (e: PointerEvent) => {
@@ -88,23 +102,23 @@ export function BottomSheet({ open, title, onClose, children, footer, auto }: Pr
 
   return createPortal(
     <>
-      <div className="sheet-backdrop" onClick={onClose} aria-hidden="true" />
+      <div className={`sheet-backdrop ${open ? '' : 'sheet-backdrop--closing'}`} onClick={open ? onClose : undefined} aria-hidden="true" />
       <div
         ref={ref}
-        className={`sheet ${auto ? 'sheet--auto' : ''} ${drag ? 'sheet--drag' : ''}`}
+        className={`sheet ${auto ? 'sheet--auto' : ''} ${drag ? 'sheet--drag' : ''} ${open ? '' : 'sheet--closing'}`}
         style={drag ? { transform: `translateY(${drag}px)` } : undefined}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-label={shown.title}
         tabIndex={-1}
       >
         <div className="sheet__head" onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
           <span className="sheet__grip" aria-hidden="true" />
-          <h2 className="sheet__title">{title}</h2>
+          <h2 className="sheet__title">{shown.title}</h2>
           <Button variant="ghost" icon={X} onClick={onClose} aria-label="Fechar" />
         </div>
-        <div className="sheet__body">{children}</div>
-        {footer && <div className="sheet__foot">{footer}</div>}
+        <div className="sheet__body">{shown.children}</div>
+        {shown.footer && <div className="sheet__foot">{shown.footer}</div>}
       </div>
     </>,
     document.body,

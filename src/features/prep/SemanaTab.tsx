@@ -3,7 +3,7 @@ import { setSlotSource } from '../../db/prepRepo';
 import { addDays, todayISO } from '../../domain/dates';
 import { dayLabel } from '../../lib/format';
 import { datesFrom, slotSource, splitSlots, uncoveredSlots, type Source } from '../../prep/plan';
-import { Badge, Card, CardTitle, Chip, Notice } from '../../ui';
+import { Badge, Card, CardTitle, Chip, Notice, Switch } from '../../ui';
 import type { Prep } from './usePrep';
 
 const SOURCES: { value: Source; label: string }[] = [
@@ -33,13 +33,12 @@ export function SemanaTab({ prep }: { prep: Prep }) {
           {plan.meals.map((m) => (
             <div key={m.id} className="stack stack--tight">
               <p className="strong">{m.name}</p>
-              <div className="chip-row">
-                {m.options.map((o) => (
-                  <Chip key={o.id} selected={isOn(m.id, o.id)} onClick={() => toggle(m.id, o.id)}>
-                    {o.label}
-                  </Chip>
-                ))}
-              </div>
+              {m.options.map((o) => (
+                <div className="row row--spread" key={o.id}>
+                  <span>{o.label}</span>
+                  <Switch checked={isOn(m.id, o.id)} label={`${m.name}: ${o.label} vira marmita`} onChange={() => toggle(m.id, o.id)} />
+                </div>
+              ))}
             </div>
           ))}
           {eligible.length === 0 && <Notice tone="info">Marque pelo menos uma opção para planejar a semana.</Notice>}

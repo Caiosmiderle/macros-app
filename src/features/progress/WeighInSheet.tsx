@@ -1,0 +1,55 @@
+import { useState } from 'react';
+import { db } from '../../db/db';
+import { todayISO } from '../../domain/dates';
+import { BottomSheet, Button, DateInput, Notice, NumberInput, useSnackbar } from '../../ui';
+
+/** Registrar peso. Se for de hoje, o perfil passa a usar este peso (as metas acompanham). */
+export function WeighInSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [date, setDate] = useState(todayISO());
+  const [kg, setKg] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const snack = useSnackbar();
+
+  async function save() {
+    if (!kg || kg < 30 || kg > 300) {
+      setError('Informe o peso entre 30 e 300 kg.');
+      return;
+    }
+    if (date > todayISO()) {
+      setError('A data não pode ser futura.');
+      return;
+    }
+    await db.weights.put({ date, weightKg: kg, source: 'manual' });
+    if (date === todayISO()) {
+      const p = await db.profile.get('me');
+      if (p) await db.profile.put({ ...p, weightKg: kg, updatedAt: new Date().toISOString() });
+    }
+    setKg(null);
+    setError(null);
+    onClose();
+    snack.show({ message: 'Peso registrado.' });
+  }
+
+  return (
+    <BottomSheet
+      open={open}
+      auto
+      title="Registrar peso"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancelar</Button>
+          <Button variant="primary" onClick={() => void save()}>
+            Salvar
+          </Button>
+        </>
+      }
+    >
+      <div className="stack">
+        <Notice tone="info">Pese-se de manhã, em jejum, sempre nas mesmas condições. O app lê a tendência (média móvel), não o peso de um dia.</Notice>
+        <DateInput label="Data" value={date} onChange={setDate} />
+        <NumberInput label="Peso" unit="kg" value={kg} onChange={setKg} error={error} />
+      </div>
+    </BottomSheet>
+  );
+}

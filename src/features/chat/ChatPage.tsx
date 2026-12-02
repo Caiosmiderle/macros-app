@@ -14,6 +14,7 @@ import { MessageBubble, TypingIndicator } from './MessageBubble';
 import { PreferencesSheet } from './PreferencesSheet';
 import { ProposalCard } from './ProposalCard';
 import { usePinnedScroll } from './usePinnedScroll';
+import { useOnline } from '../../lib/useOnline';
 import { MessageCircle } from 'lucide-react';
 
 const STARTERS = ['Quero ajustar minha dieta', 'Revisar minha meta de calorias', 'Montar uma opção de ceia com mais proteína'];
@@ -23,6 +24,7 @@ export function ChatPage() {
   const { mask, loading: keyLoading } = useApiKeyMask();
   const { plan } = useActivePlan();
   const navigate = useNavigate();
+  const online = useOnline();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export function ChatPage() {
 
   async function send(raw: string) {
     const t = raw.trim();
-    if (!t || busy) return;
+    if (!t || busy || !online) return;
     setText('');
     setError(null);
     setBusy(true);
@@ -115,6 +117,12 @@ export function ChatPage() {
         {error && <Notice tone="error">{error}</Notice>}
       </div>
 
+      {!online && (
+        <div className="chat__offline">
+          <Notice tone="warn">Sem internet. O chat precisa de conexão; o resto do app funciona offline.</Notice>
+        </div>
+      )}
+
       {unseen && (
         <button type="button" className="chat__jump" onClick={jump} aria-label="Ir para as novas mensagens">
           <Icon icon={ArrowDown} size={20} /> Novas mensagens
@@ -142,7 +150,7 @@ export function ChatPage() {
         {busy ? (
           <Button variant="secondary" icon={Square} aria-label="Cancelar" onClick={() => abort.current?.abort()} />
         ) : (
-          <Button variant="primary" icon={Send} aria-label="Enviar" disabled={!text.trim()} type="submit" />
+          <Button variant="primary" icon={Send} aria-label="Enviar" disabled={!text.trim() || !online} type="submit" />
         )}
       </form>
 

@@ -10,6 +10,7 @@ import { useProfileData } from '../lib/useProfileData';
 import { Button, Card, CardTitle, Chip, NumberInput, Notice, PageHeader, Tabs, useSnackbar } from '../ui';
 import { RestoreFlow } from '../components/RestoreFlow';
 import { RestrictionsCard } from '../features/plan/RestrictionsCard';
+import { FavoriteSuggestions } from '../features/plan/FavoriteSuggestions';
 import { BodyCompCard } from './profile/BodyCompCard';
 import { CalcCard, DietCompareCard, SummaryCard } from './profile/CalcCard';
 import { WorkoutsCard } from './profile/WorkoutsCard';
@@ -238,6 +239,7 @@ export function Profile() {
       {profile && calc && <CalcCard profile={profile} calc={calc} />}
 
       <RestrictionsCard />
+      <FavoriteSuggestions />
       {(profile || workouts.length > 0) && <WorkoutsCard workouts={workouts} calc={calc} weightKg={profile?.weightKg ?? null} />}
       {(profile || bodyComps.length > 0) && <BodyCompCard bodyComps={bodyComps} />}
     </>

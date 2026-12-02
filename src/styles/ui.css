@@ -674,3 +674,158 @@ select.input {
   border-color: var(--c-accent);
   background: var(--c-accent-soft);
 }
+
+/* ---------- Gráficos ---------- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.chart__readout {
+  min-height: calc(var(--fs-14) * 1.4);
+  font-size: var(--fs-14);
+}
+.chart__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: pan-y;
+  overflow: visible;
+}
+.chart__grid {
+  stroke: var(--c-border);
+  stroke-width: 1;
+}
+.chart__ref {
+  stroke: var(--c-text-2);
+  stroke-width: 1.25;
+  stroke-dasharray: 4 4;
+}
+.chart__guide {
+  stroke: var(--c-text-2);
+  stroke-width: 1;
+}
+.chart__tick {
+  fill: var(--c-text-2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.chart__tick--ref {
+  fill: var(--c-text);
+  font-weight: var(--fw-medium);
+}
+.chart__line {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chart__line--accent {
+  stroke: var(--c-accent);
+}
+.chart__line--text {
+  stroke: var(--c-text);
+}
+.chart__line--protein {
+  stroke: var(--c-protein);
+}
+.chart__dot--text {
+  fill: var(--c-text-2);
+}
+.chart__dot--accent {
+  fill: var(--c-accent);
+}
+.chart__dot--muted {
+  fill: var(--c-card);
+  stroke: var(--c-text-2);
+  stroke-width: 2;
+}
+.chart__dot--hollow {
+  fill: var(--c-card);
+  stroke: var(--c-warn);
+  stroke-width: 2;
+}
+.chart__bar--accent {
+  fill: var(--c-accent);
+}
+.chart__bar--protein {
+  fill: var(--c-protein);
+}
+.chart__bar--on {
+  opacity: 0.8;
+}
+.chart__hit {
+  fill: transparent;
+}
+.chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  font-size: var(--fs-14);
+}
+.chart__key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.chart__swatch {
+  width: var(--s-3);
+  height: var(--s-3);
+  border-radius: var(--r-pill);
+}
+.chart__swatch--accent {
+  background: var(--c-accent);
+}
+.chart__swatch--text {
+  background: var(--c-text-2);
+}
+.chart__swatch--protein {
+  background: var(--c-protein);
+}
+.chart__swatch--muted {
+  background: var(--c-card);
+  border: 2px solid var(--c-text-2);
+}
+.chart__swatch--hollow {
+  background: var(--c-card);
+  border: 2px solid var(--c-warn);
+}
+.chart__swatch--ref {
+  background: none;
+  border-top: 2px dashed var(--c-text-2);
+  border-radius: 0;
+  height: 0;
+  width: var(--s-4);
+}
+
+/* ---------- Scanner ---------- */
+.scanner {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  background: var(--c-text);
+  aspect-ratio: 4 / 3;
+}
+.scanner__video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.scanner__frame {
+  position: absolute;
+  inset: 24% 10%;
+  border: 2px solid var(--c-on-accent);
+  border-radius: var(--r-button);
+  pointer-events: none;
+}

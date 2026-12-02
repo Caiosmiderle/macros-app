@@ -93,7 +93,9 @@ export const CustomFoodSchema = z.object({
   c: z.number().min(0),
   fi: optNum.optional(),
   na: optNum.optional(),
-  source: z.enum(['label', 'derived']),
+  source: z.enum(['label', 'derived', 'off']),
+  /** Código de barras (EAN/UPC) quando veio do scanner. */
+  barcode: z.string().regex(/^\d{8,14}$/).nullable().optional(),
   createdAt: isoDateTime,
 });
 export type CustomFood = z.infer<typeof CustomFoodSchema>;

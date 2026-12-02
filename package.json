@@ -1,7 +1,7 @@
 {
   "name": "macros-app",
   "private": true,
-  "version": "0.6.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,6 +13,7 @@
     "household": "node scripts/build-household.mjs"
   },
   "dependencies": {
+    "@zxing/library": "^0.21.3",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "lucide-react": "^1.86.0",

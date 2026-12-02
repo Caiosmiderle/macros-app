@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Plus, Search, Star } from 'lucide-react';
+import { Plus, ScanBarcode, Search, Star } from 'lucide-react';
 import { db } from '../../db/db';
 import { recentFoods, toggleFavorite, type RecentFood } from '../../db/diaryRepo';
 import { getFood, searchAllFoods, type FoodRef } from '../../data/foods';
@@ -18,6 +18,10 @@ interface Props {
   onEditRecipe?: (id: number) => void;
   /** Segurar um recente adiciona a última porção direto (atalho; o toque abre a porção). */
   onQuickAdd?: (r: RecentFood) => void;
+  /** Abre o leitor de código de barras. */
+  onBarcode?: () => void;
+  /** Busca já preenchida ao abrir. */
+  initialQuery?: string;
   /** Esconde a aba de receitas (dentro do editor de receita). */
   hideRecipes?: boolean;
 }
@@ -28,13 +32,13 @@ function macroLine(f: FoodRef) {
   return `${v.k == null ? 'sem dado' : fmt(v.k)} kcal · P ${n(v.p)} · C ${n(v.c)} · G ${n(v.f)} /100 g`;
 }
 
-export function FoodPicker({ onPick, onCreateFood, onNewRecipe, onEditRecipe, onQuickAdd, hideRecipes }: Props) {
+export function FoodPicker({ onPick, onCreateFood, onNewRecipe, onEditRecipe, onQuickAdd, onBarcode, hideRecipes, initialQuery }: Props) {
   const recents = useLiveQuery(() => recentFoods(), []);
   const favorites = useLiveQuery(async () => (await db.favorites.toArray()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), []);
   const favKeys = new Set((favorites ?? []).map((f) => f.key));
   const recipes = useLiveQuery(() => db.recipes.orderBy('name').toArray(), []);
-  const [tab, setTab] = useState<Tab | null>(null);
-  const [q, setQ] = useState('');
+  const [tab, setTab] = useState<Tab | null>(initialQuery ? 'search' : null);
+  const [q, setQ] = useState(initialQuery ?? '');
   const [results, setResults] = useState<FoodRef[]>([]);
   const [busy, setBusy] = useState(false);
   const snack = useSnackbar();
@@ -185,6 +189,11 @@ export function FoodPicker({ onPick, onCreateFood, onNewRecipe, onEditRecipe, on
         </div>
       )}
 
+      {onBarcode && (
+        <Button icon={ScanBarcode} block onClick={onBarcode}>
+          Ler código de barras
+        </Button>
+      )}
       <Button icon={Plus} block onClick={onCreateFood}>
         Cadastrar alimento pelo rótulo
       </Button>

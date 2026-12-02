@@ -2,7 +2,7 @@ import { Route, Routes } from 'react-router-dom';
 import { Shell } from './components/Shell';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import { Today } from './pages/Today';
-import { Progress } from './pages/Placeholders';
+import { ProgressPage } from './features/progress/ProgressPage';
 import { ChatPage } from './features/chat/ChatPage';
 import { ImportReview } from './features/plan/ImportReview';
 import { PlanPage } from './features/plan/PlanPage';
@@ -20,7 +20,7 @@ export function App() {
           <Route path="plano/revisar" element={<ImportReview />} />
           <Route path="marmitas" element={<MarmitasPage />} />
           <Route path="chat" element={<ChatPage />} />
-          <Route path="progresso" element={<Progress />} />
+          <Route path="progresso" element={<ProgressPage />} />
           <Route path="perfil" element={<Profile />} />
           <Route path="config" element={<Settings />} />
           <Route path="*" element={<Today />} />

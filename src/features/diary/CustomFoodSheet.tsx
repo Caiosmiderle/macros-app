@@ -12,6 +12,11 @@ interface Props {
   editing?: CustomFood | null;
   /** Nome sugerido ao cadastrar (ex.: o nome do item do plano). */
   prefillName?: string;
+  /** Valores sugeridos (ex.: do Open Food Facts). O usuário confere e edita antes de salvar. */
+  prefill?: { name?: string; brand?: string; k?: number | null; p?: number | null; c?: number | null; f?: number | null; fi?: number | null; na?: number | null };
+  /** Código de barras do produto e origem dos valores. */
+  barcode?: string | null;
+  origin?: 'label' | 'off';
   /** Valores por 100 g já conhecidos (ex.: deduzidos pela diferença). */
   /** Chamado ao salvar (o seletor usa para ir direto à porção). */
   onSaved?: (food: FoodRef) => void;
@@ -31,7 +36,7 @@ interface Draft {
 }
 const EMPTY: Draft = { name: '', brand: '', k: null, p: null, c: null, f: null, fi: null, na: null, mName: '', mGrams: null };
 
-export function CustomFoodSheet({ open, onClose, editing, prefillName, onSaved }: Props) {
+export function CustomFoodSheet({ open, onClose, editing, prefillName, prefill, barcode, origin = 'label', onSaved }: Props) {
   const [d, setD] = useState<Draft>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -43,9 +48,10 @@ export function CustomFoodSheet({ open, onClose, editing, prefillName, onSaved }
     setD(
       editing
         ? { name: editing.name, brand: editing.brand ?? '', k: editing.k, p: editing.p, c: editing.c, f: editing.f, fi: editing.fi ?? null, na: editing.na ?? null, mName: editing.measures?.[0]?.name ?? '', mGrams: editing.measures?.[0]?.grams ?? null }
-        : { ...EMPTY, name: prefillName ?? '' },
+        : { ...EMPTY, name: prefill?.name ?? prefillName ?? '', brand: prefill?.brand ?? '', k: prefill?.k ?? null, p: prefill?.p ?? null, c: prefill?.c ?? null, f: prefill?.f ?? null, fi: prefill?.fi ?? null, na: prefill?.na ?? null },
     );
-  }, [open, editing, prefillName]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, editing, prefillName, prefill?.name, prefill?.k]);
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
   const mismatch = d.k != null && d.p != null && d.c != null && d.f != null ? macroKcalMismatch({ k: d.k, p: d.p, c: d.c, f: d.f }) : null;
@@ -63,7 +69,8 @@ export function CustomFoodSheet({ open, onClose, editing, prefillName, onSaved }
       fi: d.fi,
       na: d.na,
       measures: hasMeasure ? [{ name: d.mName.trim(), grams: d.mGrams }] : [],
-      source: 'label',
+      source: editing?.source ?? origin,
+      barcode: editing?.barcode ?? barcode ?? null,
       createdAt: editing?.createdAt ?? new Date().toISOString(),
     });
     if (!r.success) {

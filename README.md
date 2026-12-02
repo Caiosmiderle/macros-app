@@ -58,6 +58,16 @@ plano vão para a Anthropic pela sua chave; use uma chave dedicada, com limite d
 Em **Plano → Importar de texto ou PDF (IA)** a IA só estrutura o plano no formato do app; a revisão item a item é
 obrigatória antes de salvar.
 
+## Progresso, marmitas e código de barras
+
+- **Progresso:** peso com média móvel de 7 dias (a bioimpedância antiga aparece marcada como "desatualizada"), calorias e
+  proteína por dia contra a meta, sugestão de ajuste pela **tendência** (nunca pelo peso de um dia) e **gasto real
+  estimado** (diário completo de 14 dias + pesagens) ao lado do teórico, com opção de corrigir o fator base.
+- **Marmitas:** planeje a semana, veja a ficha de preparo (cru × cozido, peso de cada pote), controle o estoque com validade
+  (geladeira/freezer) e gere a lista de compras por corredor, com custo opcional. "Comi" baixa a marmita mais antiga.
+- **Código de barras:** no "Adicionar alimento", leia ou digite o código. O Open Food Facts preenche os valores, mas você
+  confere e edita antes de salvar; depois o produto funciona offline.
+
 ## Desenvolvimento
 
 ```bash

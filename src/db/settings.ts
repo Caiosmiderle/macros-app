@@ -25,6 +25,8 @@ export interface SettingsShape {
   chatSummarizedUpTo: number;
   /** Teto de tokens de saída por requisição. */
   maxOutputTokens: number;
+  /** Alimentos que o usuário costuma comer (sugestão de favoritos, só entram se ele aprovar). */
+  favoriteSuggestions: string[];
 }
 
 export const DEFAULT_MODEL = 'claude-haiku-5-5';
@@ -50,6 +52,7 @@ export const SETTING_DEFAULTS: SettingsShape = {
   chatSummary: '',
   chatSummarizedUpTo: 0,
   maxOutputTokens: 1024,
+  favoriteSuggestions: [],
 };
 
 /** Valida o valor salvo; se estiver corrompido, volta ao padrão. */
@@ -57,6 +60,10 @@ function clean<K extends keyof SettingsShape>(key: K, value: unknown): SettingsS
   if (key === 'meals') {
     const r = z.array(MealSchema).min(1).safeParse(value);
     return (r.success ? sortMeals(r.data) : DEFAULT_MEALS) as SettingsShape[K];
+  }
+  if (key === 'favoriteSuggestions') {
+    const r = z.array(z.string().min(1).max(60)).max(40).safeParse(value);
+    return (r.success ? r.data : []) as SettingsShape[K];
   }
   if (key === 'maxOutputTokens') {
     const n = typeof value === 'number' ? value : NaN;

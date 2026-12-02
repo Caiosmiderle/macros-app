@@ -343,6 +343,10 @@
   resize: none;
   line-height: 1.3;
 }
+.chat__offline {
+  flex: none;
+  padding: 0 var(--s-4) var(--s-2);
+}
 .chat__jump {
   position: absolute;
   left: 50%;

@@ -1,4 +1,6 @@
-# Aba Marmitas — arquitetura proposta
+# Aba Marmitas — arquitetura
+
+> **Estado:** implementada (semana, preparo, estoque FIFO, compras, custo opcional, "Comi" baixa do estoque). Fora desta versão: controle de despensa (só lista de compras) e o agente propor a semana.
 
 Objetivo: planejar a semana, cozinhar em lote com pesos exatos e **comprar só o que precisa**, sem quebrar os
 macros do plano. Regra de ouro mantida: **número não vem da IA**. Tudo aqui é código determinístico com testes.

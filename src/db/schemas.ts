@@ -111,6 +111,8 @@ export const DiaryEntrySchema = z.object({
   /** Valores por 100 g no momento do registro (o histórico não muda se a base mudar). */
   per100g: Per100gSchema,
   source: z.enum(['manual', 'plan']),
+  /** Item do plano que originou o registro (quando source = plan). */
+  planItemId: z.string().nullable().optional(),
   createdAt: isoDateTime,
 });
 export type DiaryEntry = z.infer<typeof DiaryEntrySchema>;
@@ -136,11 +138,110 @@ export const RecipeSchema = z.object({
 });
 export type Recipe = z.infer<typeof RecipeSchema>;
 
+/* ---------- Plano alimentar ---------- */
+export const PlanUnitSchema = z.enum(['g', 'ml']);
+
+/** Alternativa de uma lista de substituição prescrita (guardada como veio). */
+export const PlanAltSchema = z.object({
+  name: z.string().min(1).max(160),
+  matchedName: z.string().nullable(),
+  key: z.string().nullable(),
+  per100g: Per100gSchema.nullable(),
+  grams: z.number().positive().nullable(),
+  unit: PlanUnitSchema,
+  qty: z.string().max(80).nullable(),
+});
+export type PlanAlt = z.infer<typeof PlanAltSchema>;
+
+export const PlanItemSchema = z.object({
+  id: z.string().min(1).max(80),
+  name: z.string().min(1).max(160),
+  matchedName: z.string().nullable(),
+  key: z.string().nullable(),
+  per100g: Per100gSchema.nullable(),
+  /** null = "à vontade": não entra na soma. */
+  grams: z.number().positive().nullable(),
+  unit: PlanUnitSchema,
+  /** Medida caseira original, só para exibir ("7 colheres de sopa cheias"). */
+  qty: z.string().max(80).nullable(),
+  free: z.boolean(),
+  alert: z.string().max(200).nullable(),
+  subs: z.object({ baseGrams: z.number().positive(), alternatives: z.array(PlanAltSchema).max(60) }).nullable(),
+});
+export type PlanItem = z.infer<typeof PlanItemSchema>;
+
+export const PlanRuleSchema = z.object({
+  id: z.string().min(1).max(80),
+  text: z.string().max(400),
+  removeItemIds: z.array(z.string()),
+  addChoices: z.array(z.object({ label: z.string().max(120), items: z.array(PlanAltSchema.extend({ grams: z.number().positive() })).min(1) })),
+});
+export type PlanRule = z.infer<typeof PlanRuleSchema>;
+
+export const PdfTotalsSchema = z.object({ kcal: z.number(), p: z.number(), f: z.number(), c: z.number() });
+export type PdfTotals = z.infer<typeof PdfTotalsSchema>;
+
+export const PlanOptionSchema = z.object({
+  id: z.string().min(1).max(80),
+  label: z.string().min(1).max(60),
+  /** Macros que o PDF original informou para esta opção (validação cruzada). */
+  pdf: PdfTotalsSchema.nullable(),
+  items: z.array(PlanItemSchema).max(40),
+});
+export type PlanOption = z.infer<typeof PlanOptionSchema>;
+
+export const PlanMealSchema = z.object({
+  id: z.string().min(1).max(40),
+  name: z.string().min(1).max(40),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  note: z.string().max(600).nullable(),
+  /** Combinação padrão = esta opção em cada refeição. */
+  defaultOptionId: z.string(),
+  rules: z.array(PlanRuleSchema),
+  options: z.array(PlanOptionSchema).min(1).max(8),
+});
+export type PlanMeal = z.infer<typeof PlanMealSchema>;
+
+export const PlanSchema = z.object({
+  id: z.number().int().optional(),
+  name: z.string().min(1).max(80),
+  prescribedOn: z.string().nullable(),
+  createdAt: isoDateTime,
+  meals: z.array(PlanMealSchema).min(1).max(12),
+});
+export type Plan = z.infer<typeof PlanSchema>;
+
+/** Estado de uma refeição planejada em um dia: opção escolhida, ajustes do dia e se foi comida. */
+export const DayItemSchema = z.object({
+  itemId: z.string(),
+  name: z.string(),
+  key: z.string().nullable(),
+  per100g: Per100gSchema.nullable(),
+  grams: z.number().positive().nullable(),
+  unit: PlanUnitSchema,
+  qty: z.string().nullable(),
+  free: z.boolean(),
+  extra: z.boolean().optional(),
+});
+export type DayItem = z.infer<typeof DayItemSchema>;
+
+export const DayMealSchema = z.object({
+  key: z.string().min(3),
+  date: isoDate,
+  mealId: z.string(),
+  optionId: z.string(),
+  /** null = usa os itens da opção do plano; senão, a lista ajustada para o dia. */
+  items: z.array(DayItemSchema).nullable(),
+  eaten: z.boolean(),
+  entryIds: z.array(z.number().int()),
+});
+export type DayMeal = z.infer<typeof DayMealSchema>;
+
 export const SecretSchema = z.object({ key: z.string(), value: z.string() });
 export type Secret = z.infer<typeof SecretSchema>;
 
 /** Versão do esquema do banco e do arquivo de backup. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** Tabelas que entram no backup (a chave da IA NUNCA entra). */
 export const BACKUP_TABLES = {
@@ -155,5 +256,7 @@ export const BACKUP_TABLES = {
   days: DayMetaSchema,
   favorites: FavoriteSchema,
   recipes: RecipeSchema,
+  plans: PlanSchema,
+  dayMeals: DayMealSchema,
 } as const;
 export type BackupTableName = keyof typeof BACKUP_TABLES;

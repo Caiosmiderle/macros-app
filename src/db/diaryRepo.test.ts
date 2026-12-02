@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db';
 import { addEntry, addWater, lastPortion, recentFoods, removeEntry, restoreEntry, toggleFavorite, updateEntry } from './diaryRepo';
 import { buildBackup, parseBackup, restoreBackup } from './backup';
+import { SCHEMA_VERSION } from './schemas';
 import { DEFAULT_MEALS, getSetting, setSetting, sortMeals } from './settings';
 import { getFood, searchAllFoods } from '../data/foods';
 
@@ -96,7 +97,7 @@ describe('backup v2', () => {
     await addWater('2026-12-02', 500);
     await toggleFavorite('taco:1', 'A');
     const b = await buildBackup();
-    expect(b.schemaVersion).toBe(2);
+    expect(b.schemaVersion).toBe(SCHEMA_VERSION);
     const parsed = parseBackup(JSON.stringify(b));
     if (!parsed.ok) throw new Error(parsed.error);
     for (const t of db.tables) await t.clear();

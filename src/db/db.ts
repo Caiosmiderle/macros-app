@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { BodyComp, CustomFood, DayMeta, DiaryEntry, Favorite, Profile, Recipe, Secret, Setting, Water, Weight, Workout } from './schemas';
+import type { BodyComp, CustomFood, DayMeal, DayMeta, Plan, DiaryEntry, Favorite, Profile, Recipe, Secret, Setting, Water, Weight, Workout } from './schemas';
 
 export class MacrosDB extends Dexie {
   profile!: EntityTable<Profile, 'id'>;
@@ -13,6 +13,8 @@ export class MacrosDB extends Dexie {
   days!: EntityTable<DayMeta, 'date'>;
   favorites!: EntityTable<Favorite, 'key'>;
   recipes!: EntityTable<Recipe, 'id'>;
+  plans!: EntityTable<Plan, 'id'>;
+  dayMeals!: EntityTable<DayMeal, 'key'>;
   /** Segredos locais (chave da IA). Fora do backup. */
   secrets!: EntityTable<Secret, 'key'>;
 
@@ -34,6 +36,11 @@ export class MacrosDB extends Dexie {
       days: 'date',
       favorites: 'key',
       recipes: '++id, name',
+    });
+    // v3: plano alimentar (documento aninhado) e estado diário das refeições planejadas.
+    this.version(3).stores({
+      plans: '++id',
+      dayMeals: 'key, date',
     });
   }
 }

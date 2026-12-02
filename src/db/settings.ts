@@ -10,6 +10,8 @@ export interface SettingsShape {
   lastBackupAt: string | null;
   textSize: TextSize;
   meals: Meal[];
+  /** Plano ativo (id da tabela plans). */
+  activePlanId: number | null;
 }
 
 export const DEFAULT_MODEL = 'claude-haiku-5-5';
@@ -28,6 +30,7 @@ export const SETTING_DEFAULTS: SettingsShape = {
   lastBackupAt: null,
   textSize: 'normal',
   meals: DEFAULT_MEALS,
+  activePlanId: null,
 };
 
 /** Valida o valor salvo; se estiver corrompido, volta ao padrão. */

@@ -39,6 +39,14 @@ apagada ali mesmo. O modelo é configurável (padrão: o mais barato).
   de substituir os dados; a chave da IA é preservada.
 - Guarde o arquivo em local seguro: ele contém seus dados de saúde.
 
+## Plano alimentar
+
+Na aba **Plano** você pode **criar do zero** (refeições, opções, itens, macros ao vivo, "ajustar quantidades à meta")
+ou **importar** um plano que já tem. A importação é sempre revisada item por item antes de salvar: o app casa cada
+alimento com a TACO, compara os macros de cada opção com os do PDF (alerta acima de 10%) e, para itens de marca, pede o
+rótulo ou deduz pela diferença. O formato do arquivo está em `src/plan/importSchema.ts`. Seu plano pessoal fica em
+`private/` (ignorado pelo git).
+
 ## Desenvolvimento
 
 ```bash

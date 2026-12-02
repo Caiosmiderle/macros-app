@@ -10,6 +10,9 @@ interface Props {
   open: boolean;
   onClose: () => void;
   editing?: CustomFood | null;
+  /** Nome sugerido ao cadastrar (ex.: o nome do item do plano). */
+  prefillName?: string;
+  /** Valores por 100 g já conhecidos (ex.: deduzidos pela diferença). */
   /** Chamado ao salvar (o seletor usa para ir direto à porção). */
   onSaved?: (food: FoodRef) => void;
 }
@@ -28,7 +31,7 @@ interface Draft {
 }
 const EMPTY: Draft = { name: '', brand: '', k: null, p: null, c: null, f: null, fi: null, na: null, mName: '', mGrams: null };
 
-export function CustomFoodSheet({ open, onClose, editing, onSaved }: Props) {
+export function CustomFoodSheet({ open, onClose, editing, prefillName, onSaved }: Props) {
   const [d, setD] = useState<Draft>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -40,9 +43,9 @@ export function CustomFoodSheet({ open, onClose, editing, onSaved }: Props) {
     setD(
       editing
         ? { name: editing.name, brand: editing.brand ?? '', k: editing.k, p: editing.p, c: editing.c, f: editing.f, fi: editing.fi ?? null, na: editing.na ?? null, mName: editing.measures?.[0]?.name ?? '', mGrams: editing.measures?.[0]?.grams ?? null }
-        : EMPTY,
+        : { ...EMPTY, name: prefillName ?? '' },
     );
-  }, [open, editing]);
+  }, [open, editing, prefillName]);
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
   const mismatch = d.k != null && d.p != null && d.c != null && d.f != null ? macroKcalMismatch({ k: d.k, p: d.p, c: d.c, f: d.f }) : null;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { lastPortion, addEntry, removeEntry } from '../../db/diaryRepo';
-import type { FoodRef } from '../../data/foods';
+import { lastPortion, addEntry, removeEntry, type RecentFood } from '../../db/diaryRepo';
+import { getFood, type FoodRef } from '../../data/foods';
 import type { Meal } from '../../db/schemas';
 import { macrosFor } from '../../domain/nutrition';
 import { BottomSheet, Button, useSnackbar } from '../../ui';
@@ -33,6 +33,19 @@ export function AddFoodSheet({ meal, date, onClose }: Props) {
     const last = await lastPortion(f.key);
     setPortion(initialPortion(f, last));
     setFood(f);
+  }
+
+  async function quickAdd(r: RecentFood) {
+    if (!meal) return;
+    const f = await getFood(r.key);
+    if (!f) {
+      snack.show({ message: 'Esse alimento não existe mais.' });
+      return;
+    }
+    const id = await addEntry({ food: f, date, mealId: meal.id, grams: r.lastGrams });
+    snack.show({ message: `${f.name} · ${Math.round(macrosFor(f.per100g, r.lastGrams).kcal)} kcal`, actionLabel: 'Desfazer', onAction: () => void removeEntry(id) });
+    setFood(null);
+    onClose();
   }
 
   async function confirm() {
@@ -69,6 +82,7 @@ export function AddFoodSheet({ meal, date, onClose }: Props) {
         ) : (
           <FoodPicker
             onPick={(f) => void choose(f)}
+            onQuickAdd={(r) => void quickAdd(r)}
             onCreateFood={() => setCustomOpen(true)}
             onNewRecipe={() => setRecipe({ open: true, id: null })}
             onEditRecipe={(id) => setRecipe({ open: true, id })}

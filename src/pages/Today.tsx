@@ -8,7 +8,10 @@ import { dayTotals, remaining } from '../domain/diary';
 import { fiberTarget, waterTarget } from '../domain/targets';
 import { formatDateLong, fmt } from '../lib/format';
 import { useProfileData } from '../lib/useProfileData';
-import { Bar, Button, Card, Chip, EmptyState, Notice, Ring, Tabs } from '../ui';
+import { AnimatedNumber, Bar, Button, Card, Chip, EmptyState, Notice, Ring, Tabs } from '../ui';
+import { resolveDayMeal, useActivePlan, useDayMeals } from '../db/planRepo';
+import { itemsTotals } from '../plan/totals';
+import { PlannedMealCard } from '../features/plan/PlannedMealCard';
 import { AddFoodSheet } from '../features/diary/AddFoodSheet';
 import { EntryEditSheet } from '../features/diary/EntryEditSheet';
 import { MealCard } from '../features/diary/MealCard';
@@ -25,6 +28,8 @@ export function Today() {
   const [editing, setEditing] = useState<DiaryEntry | null>(null);
   const { loading, profile, calc } = useProfileData();
   const data = useDay(day);
+  const { plan } = useActivePlan();
+  const dayMeals = useDayMeals(day);
   const meals = useMeals();
   const navigate = useNavigate();
   const isToday = day === todayISO();
@@ -36,6 +41,7 @@ export function Today() {
   const left = target ? remaining(target, eaten) : null;
   const known = new Set(meals.map((m) => m.id));
   const orphans = entries.filter((e) => !known.has(e.mealId));
+  const plannedKcal = plan ? plan.meals.reduce((s, pm) => s + itemsTotals(resolveDayMeal(pm, dayMeals.get(pm.id)).items).kcal, 0) : 0;
 
   return (
     <>
@@ -81,17 +87,25 @@ export function Today() {
             <Card>
               <div className="stack stack--loose">
                 <Ring value={eaten.kcal} max={target.kcal} ariaLabel={`${fmt(eaten.kcal)} de ${fmt(target.kcal)} kcal`}>
-                  <span className="big-num num">{fmt(Math.abs(left.kcal))}</span>
+                  <span className="big-num num">
+                    <AnimatedNumber value={Math.abs(left.kcal)} />
+                  </span>
                   <span className="muted">{left.kcal >= 0 ? 'kcal restantes' : 'kcal acima da meta'}</span>
                 </Ring>
-                <div className="grid-2">
+                <div className={plan ? 'grid-3' : 'grid-2'}>
                   <div className="macro-stat">
                     <span className="macro-stat__name">Meta</span>
-                    <span className="strong num">{fmt(target.kcal)} kcal</span>
+                    <span className="strong num">{fmt(target.kcal)}</span>
                   </div>
+                  {plan && (
+                    <div className="macro-stat">
+                      <span className="macro-stat__name">Planejado</span>
+                      <span className="strong num">{fmt(plannedKcal)}</span>
+                    </div>
+                  )}
                   <div className="macro-stat">
                     <span className="macro-stat__name">Comido</span>
-                    <span className="strong num">{fmt(eaten.kcal)} kcal</span>
+                    <span className="strong num">{fmt(eaten.kcal)}</span>
                   </div>
                 </div>
                 <div className="stack">
@@ -118,16 +132,15 @@ export function Today() {
             </Card>
           )}
 
-          {meals.map((m) => (
-            <MealCard
-              key={m.id}
-              title={m.name}
-              time={m.time}
-              entries={entries.filter((e) => e.mealId === m.id)}
-              onAdd={() => setAddTo(m)}
-              onEdit={setEditing}
-            />
-          ))}
+          {meals.map((m) => {
+            const pm = plan?.meals.find((x) => x.id === m.id);
+            const list = entries.filter((e) => e.mealId === m.id);
+            return pm ? (
+              <PlannedMealCard key={m.id} meal={pm} date={day} dm={dayMeals.get(m.id)} entries={list} onAdd={() => setAddTo(m)} onEditEntry={setEditing} />
+            ) : (
+              <MealCard key={m.id} title={m.name} time={m.time} entries={list} onAdd={() => setAddTo(m)} onEdit={setEditing} />
+            );
+          })}
           {orphans.length > 0 && <MealCard title="Outras refeições" entries={orphans} onEdit={setEditing} />}
 
           <WaterCard date={day} ml={data?.waterMl ?? 0} target={profile ? waterTarget(profile.weightKg) : 2500} />

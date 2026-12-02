@@ -546,3 +546,77 @@ select.input {
   font-weight: var(--fw-semibold);
   color: var(--c-text);
 }
+
+/* ---------- Segurar (hold) ---------- */
+.hold {
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y; /* a rolagem vertical continua funcionando; mexer o dedo cancela o segurar */
+}
+.hold > * {
+  position: relative;
+  z-index: 1;
+}
+.hold::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: var(--c-accent-soft);
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
+}
+.hold--danger::after {
+  background: var(--c-error-soft);
+}
+.hold--active::after {
+  animation: hold-fill calc(var(--hold-ms) - var(--hold-delay)) var(--hold-delay) linear forwards;
+}
+@keyframes hold-fill {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* ---------- Collapsible ---------- */
+.collapsible__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: var(--tap);
+  text-align: left;
+}
+.collapsible__head:active {
+  background: var(--c-accent-soft);
+}
+.collapsible__chevron {
+  display: flex;
+  color: var(--c-text-2);
+  transition: transform var(--dur) var(--ease);
+}
+.collapsible__chevron--open {
+  transform: rotate(180deg);
+}
+.collapsible__body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur) var(--ease);
+}
+.collapsible__body[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+.collapsible__inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.clipboard-proxy {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}

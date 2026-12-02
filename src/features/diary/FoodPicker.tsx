@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Plus, Search, Star } from 'lucide-react';
 import { db } from '../../db/db';
-import { recentFoods, toggleFavorite } from '../../db/diaryRepo';
+import { recentFoods, toggleFavorite, type RecentFood } from '../../db/diaryRepo';
 import { getFood, searchAllFoods, type FoodRef } from '../../data/foods';
 import { hasCoreMacros } from '../../domain/nutrition';
 import { fmt, fmtTrim } from '../../lib/format';
-import { Badge, Button, EmptyState, Icon, Tabs, TextInput, useSnackbar } from '../../ui';
+import { Badge, Button, EmptyState, HoldRow, Icon, Tabs, TextInput, useSnackbar } from '../../ui';
 import { Utensils } from 'lucide-react';
 
 type Tab = 'search' | 'recent' | 'fav' | 'recipe';
@@ -16,6 +16,8 @@ interface Props {
   onCreateFood: () => void;
   onNewRecipe?: () => void;
   onEditRecipe?: (id: number) => void;
+  /** Segurar um recente adiciona a última porção direto (atalho; o toque abre a porção). */
+  onQuickAdd?: (r: RecentFood) => void;
   /** Esconde a aba de receitas (dentro do editor de receita). */
   hideRecipes?: boolean;
 }
@@ -26,7 +28,7 @@ function macroLine(f: FoodRef) {
   return `${v.k == null ? 'sem dado' : fmt(v.k)} kcal · P ${n(v.p)} · C ${n(v.c)} · G ${n(v.f)} /100 g`;
 }
 
-export function FoodPicker({ onPick, onCreateFood, onNewRecipe, onEditRecipe, hideRecipes }: Props) {
+export function FoodPicker({ onPick, onCreateFood, onNewRecipe, onEditRecipe, onQuickAdd, hideRecipes }: Props) {
   const recents = useLiveQuery(() => recentFoods(), []);
   const favorites = useLiveQuery(async () => (await db.favorites.toArray()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), []);
   const favKeys = new Set((favorites ?? []).map((f) => f.key));
@@ -110,14 +112,31 @@ export function FoodPicker({ onPick, onCreateFood, onNewRecipe, onEditRecipe, hi
       {tab === 'recent' &&
         (recents && recents.length ? (
           <div>
-            {recents.map((r) => (
-              <button type="button" key={r.key} className="list-btn" onClick={() => void pickKey(r.key)}>
+            {recents.map((r) => {
+              const body = (
                 <div className="grow">
                   <p className="strong clamp-2">{r.name}</p>
                   <p className="muted num">Última vez: {r.lastQtyText ?? `${fmtTrim(r.lastGrams)} g`}</p>
                 </div>
-              </button>
-            ))}
+              );
+              return onQuickAdd ? (
+                <HoldRow
+                  key={r.key}
+                  className="list-btn"
+                  ariaLabel={`${r.name}, última vez ${r.lastQtyText ?? `${fmtTrim(r.lastGrams)} gramas`}`}
+                  hint="Toque para escolher a quantidade. Segure para adicionar a última porção."
+                  onTap={() => void pickKey(r.key)}
+                  onComplete={() => onQuickAdd(r)}
+                >
+                  {body}
+                </HoldRow>
+              ) : (
+                <button type="button" key={r.key} className="list-btn" onClick={() => void pickKey(r.key)}>
+                  {body}
+                </button>
+              );
+            })}
+            {onQuickAdd && <p className="muted spacer-top">Dica: segure um item para adicionar a última porção direto.</p>}
           </div>
         ) : (
           <EmptyState icon={Utensils} title="Sem recentes" text="Os alimentos que você registrar aparecem aqui para repetir com 1 toque." />

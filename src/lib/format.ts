@@ -47,3 +47,20 @@ export function fmtTrim(n: number, maxDecimals = 1): string {
   if (!x) trimCache.set(maxDecimals, (x = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: maxDecimals })));
   return x.format(n);
 }
+
+const WD = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+/** "qua 02/12" */
+export function dayLabel(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return `${WD[new Date(y, m - 1, d).getDay()]} ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
+}
+
+/** R$ 1.234,50 */
+export function fmtMoney(n: number): string {
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n);
+}
+
+/** 1250 g → "1,25 kg"; abaixo de 1000 g → "820 g". */
+export function fmtWeight(g: number): string {
+  return g >= 1000 ? `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(g / 1000)} kg` : `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(g)} g`;
+}

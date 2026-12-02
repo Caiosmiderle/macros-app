@@ -5,6 +5,7 @@ import { Today } from './pages/Today';
 import { Chat, Progress } from './pages/Placeholders';
 import { ImportReview } from './features/plan/ImportReview';
 import { PlanPage } from './features/plan/PlanPage';
+import { MarmitasPage } from './features/prep/MarmitasPage';
 import { Profile } from './pages/Profile';
 import { Settings } from './pages/Settings';
 
@@ -16,6 +17,7 @@ export function App() {
           <Route index element={<Today />} />
           <Route path="plano" element={<PlanPage />} />
           <Route path="plano/revisar" element={<ImportReview />} />
+          <Route path="marmitas" element={<MarmitasPage />} />
           <Route path="chat" element={<Chat />} />
           <Route path="progresso" element={<Progress />} />
           <Route path="perfil" element={<Profile />} />

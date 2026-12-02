@@ -1,10 +1,11 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { ClipboardList, House, MessageCircle, TrendingUp, User, type LucideIcon } from 'lucide-react';
+import { ClipboardList, House, MessageCircle, Soup, TrendingUp, User, type LucideIcon } from 'lucide-react';
 import { Icon } from './Icon';
 
 const ITEMS: { to: string; label: string; icon: LucideIcon; also?: string[] }[] = [
   { to: '/', label: 'Hoje', icon: House },
   { to: '/plano', label: 'Plano', icon: ClipboardList },
+  { to: '/marmitas', label: 'Marmitas', icon: Soup },
   { to: '/chat', label: 'Chat', icon: MessageCircle },
   { to: '/progresso', label: 'Progresso', icon: TrendingUp },
   { to: '/perfil', label: 'Perfil', icon: User, also: ['/config'] },

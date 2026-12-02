@@ -5,6 +5,7 @@ import { eatMeal, getActivePlan, resolveDayMeal, savePlan, setDayItems, setDayOp
 import type { Plan } from './schemas';
 import { buildBackup, parseBackup, restoreBackup } from './backup';
 import { getSetting } from './settings';
+import { SCHEMA_VERSION } from './schemas';
 import { applyRule } from '../plan/rules';
 
 const f = (k: number, p: number, fat: number, c: number) => ({ k, p, f: fat, c, fi: null, na: null });
@@ -111,7 +112,7 @@ describe('backup v3', () => {
     await savePlan(plan);
     await eatMeal('2026-12-02', plan.meals[0]);
     const b = await buildBackup();
-    expect(b.schemaVersion).toBe(3);
+    expect(b.schemaVersion).toBe(SCHEMA_VERSION);
     const parsed = parseBackup(JSON.stringify(b));
     if (!parsed.ok) throw new Error(parsed.error);
     for (const t of db.tables) await t.clear();

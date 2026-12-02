@@ -3,6 +3,8 @@ import { db } from './db';
 import type { DayItem, DayMeal, Plan, PlanMeal } from './schemas';
 import { getSetting, setSetting, useSetting } from './settings';
 import { dayTotalFor, defaultOption, toDayItems } from '../plan/totals';
+import { fifoPick } from '../prep/shelf';
+import { todayISO } from '../domain/dates';
 
 export const dayMealKey = (date: string, mealId: string) => `${date}|${mealId}`;
 
@@ -109,7 +111,17 @@ export async function eatMeal(date: string, meal: PlanMeal): Promise<number[]> {
     })) as number;
     ids.push(id);
   }
-  await putDayMeal(date, meal.id, { optionId: r.optionId, items: cur?.items ?? null, eaten: true, entryIds: ids });
+  // Se esta refeição é marmita e há uma pronta no estoque, consome a que vence primeiro (FIFO).
+  let marmitaId: number | null = null;
+  const eligible = await getSetting('marmitaSlots');
+  if (eligible.some((e) => e.mealId === meal.id && e.optionId === r.optionId)) {
+    const unit = fifoPick(await db.marmitas.toArray(), { mealId: meal.id, optionId: r.optionId }, todayISO());
+    if (unit?.id != null) {
+      await db.marmitas.update(unit.id, { status: 'consumida' });
+      marmitaId = unit.id;
+    }
+  }
+  await putDayMeal(date, meal.id, { optionId: r.optionId, items: cur?.items ?? null, eaten: true, entryIds: ids, marmitaId });
   return ids;
 }
 
@@ -119,7 +131,8 @@ export async function uneatMeal(date: string, meal: PlanMeal): Promise<void> {
   const cur = await db.dayMeals.get(key);
   if (!cur?.eaten) return;
   await db.diary.bulkDelete(cur.entryIds);
-  await db.dayMeals.put({ ...cur, eaten: false, entryIds: [] });
+  if (cur.marmitaId != null) await db.marmitas.update(cur.marmitaId, { status: 'pronta' });
+  await db.dayMeals.put({ ...cur, eaten: false, entryIds: [], marmitaId: null });
 }
 
 /** Exclui o plano ativo e o estado diário ligado a ele. O diário já registrado não muda. Devolve cópias para "Desfazer". */

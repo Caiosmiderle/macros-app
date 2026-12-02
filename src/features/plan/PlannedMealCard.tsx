@@ -3,6 +3,11 @@ import { ArrowLeftRight, Check, Plus } from 'lucide-react';
 import { eatMeal, resolveDayMeal, setDayItems, setDayOption, uneatMeal, updatePlan } from '../../db/planRepo';
 import type { DayItem, DayMeal, DiaryEntry, Plan, PlanMeal } from '../../db/schemas';
 import { replaceInDayItems, replaceInPlan } from '../../plan/swapApply';
+import { useMarmitas } from '../../db/prepRepo';
+import { useSetting } from '../../db/settings';
+import { fifoPick, freshness } from '../../prep/shelf';
+import { dayLabel } from '../../lib/format';
+import { todayISO } from '../../domain/dates';
 import { dayTotals, entryMacros } from '../../domain/diary';
 import { fmt, fmtSigned, fmtTrim } from '../../lib/format';
 import { itemMacros, itemsTotals } from '../../plan/totals';
@@ -29,6 +34,8 @@ export function PlannedMealCard({ plan, meal, date, dm, entries, onAdd, onEditEn
   const [editItem, setEditItem] = useState<string | null>(null);
   const [rule, setRule] = useState<string | null>(null);
   const [swapItem, setSwapItem] = useState<DayItem | null>(null);
+  const stock = useMarmitas();
+  const eligible = useSetting('marmitaSlots');
 
   const planned = itemsTotals(r.items);
   const logged = dayTotals(entries);
@@ -119,6 +126,19 @@ export function PlannedMealCard({ plan, meal, date, dm, entries, onAdd, onEditEn
         </div>
 
         {r.adjusted && !r.eaten && <Badge tone="accent">ajustado para hoje</Badge>}
+
+        {!r.eaten &&
+          eligible.some((e) => e.mealId === meal.id && e.optionId === r.optionId) &&
+          (() => {
+            const unit = fifoPick(stock, { mealId: meal.id, optionId: r.optionId }, todayISO());
+            if (!unit) return null;
+            const f = freshness(unit.expiresAt, todayISO());
+            return (
+              <Notice tone={f.state === 'vencida' || f.state === 'hoje' ? 'warn' : 'info'}>
+                Marmita pronta no estoque · vence {dayLabel(unit.expiresAt)}. O "Comi" baixa do estoque.
+              </Notice>
+            );
+          })()}
 
         {!r.eaten &&
           applicable.map((x) => (

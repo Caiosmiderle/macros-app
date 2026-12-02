@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { BodyComp, CustomFood, DayMeal, DayMeta, Plan, DiaryEntry, Favorite, Profile, Recipe, Secret, Setting, Water, Weight, Workout } from './schemas';
+import type { BodyComp, CustomFood, DayMeal, DayMeta, Marmita, Plan, Price, ShopCheck, WeekSlot, YieldFactor, DiaryEntry, Favorite, Profile, Recipe, Secret, Setting, Water, Weight, Workout } from './schemas';
 
 export class MacrosDB extends Dexie {
   profile!: EntityTable<Profile, 'id'>;
@@ -15,6 +15,11 @@ export class MacrosDB extends Dexie {
   recipes!: EntityTable<Recipe, 'id'>;
   plans!: EntityTable<Plan, 'id'>;
   dayMeals!: EntityTable<DayMeal, 'key'>;
+  yieldFactors!: EntityTable<YieldFactor, 'key'>;
+  priceBook!: EntityTable<Price, 'key'>;
+  weekSlots!: EntityTable<WeekSlot, 'key'>;
+  marmitas!: EntityTable<Marmita, 'id'>;
+  shopChecks!: EntityTable<ShopCheck, 'key'>;
   /** Segredos locais (chave da IA). Fora do backup. */
   secrets!: EntityTable<Secret, 'key'>;
 
@@ -41,6 +46,14 @@ export class MacrosDB extends Dexie {
     this.version(3).stores({
       plans: '++id',
       dayMeals: 'key, date',
+    });
+    // v4: marmitas (rendimentos, preços/embalagens, semana, estoque, lista de compras marcada).
+    this.version(4).stores({
+      yieldFactors: 'key',
+      priceBook: 'key',
+      weekSlots: 'key, date',
+      marmitas: '++id, status, expiresAt, forDate',
+      shopChecks: 'key',
     });
   }
 }

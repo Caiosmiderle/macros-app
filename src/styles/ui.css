@@ -390,7 +390,7 @@
   flex: none;
   z-index: var(--z-nav);
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   background: var(--c-card);
   border-top: 1px solid var(--c-border);
   padding-bottom: env(safe-area-inset-bottom);

@@ -236,14 +236,50 @@ export const DayMealSchema = z.object({
   items: z.array(DayItemSchema).nullable(),
   eaten: z.boolean(),
   entryIds: z.array(z.number().int()),
+  /** Marmita do estoque consumida por este "Comi" (para devolver ao desfazer). */
+  marmitaId: z.number().int().nullable().optional(),
 });
 export type DayMeal = z.infer<typeof DayMealSchema>;
+
+/* ---------- Marmitas ---------- */
+export const YieldFactorSchema = z.object({ key: z.string().min(3), factor: z.number().min(0.3).max(5), origin: z.enum(['calibrated', 'manual']) });
+export type YieldFactor = z.infer<typeof YieldFactorSchema>;
+
+export const PriceSchema = z.object({
+  key: z.string().min(3),
+  name: z.string().min(1).max(160),
+  pricePerKg: z.number().positive().nullable(),
+  /** Tamanho da embalagem que você compra (g). */
+  packG: z.number().positive().nullable(),
+});
+export type Price = z.infer<typeof PriceSchema>;
+
+export const WeekSlotSchema = z.object({ key: z.string().min(3), date: isoDate, mealId: z.string(), source: z.enum(['marmita', 'fresco', 'fora']) });
+export type WeekSlot = z.infer<typeof WeekSlotSchema>;
+
+export const MarmitaSchema = z.object({
+  id: z.number().int().optional(),
+  mealId: z.string(),
+  optionId: z.string(),
+  /** Dia em que será comida. */
+  forDate: isoDate,
+  cookedAt: isoDate,
+  storage: z.enum(['geladeira', 'freezer']),
+  expiresAt: isoDate,
+  status: z.enum(['pronta', 'consumida', 'descartada']),
+  /** Itens e gramas congelados no momento do preparo. */
+  items: z.array(DayItemSchema),
+});
+export type Marmita = z.infer<typeof MarmitaSchema>;
+
+export const ShopCheckSchema = z.object({ key: z.string().min(1), checked: z.boolean() });
+export type ShopCheck = z.infer<typeof ShopCheckSchema>;
 
 export const SecretSchema = z.object({ key: z.string(), value: z.string() });
 export type Secret = z.infer<typeof SecretSchema>;
 
 /** Versão do esquema do banco e do arquivo de backup. */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /** Tabelas que entram no backup (a chave da IA NUNCA entra). */
 export const BACKUP_TABLES = {
@@ -260,5 +296,10 @@ export const BACKUP_TABLES = {
   recipes: RecipeSchema,
   plans: PlanSchema,
   dayMeals: DayMealSchema,
+  yieldFactors: YieldFactorSchema,
+  priceBook: PriceSchema,
+  weekSlots: WeekSlotSchema,
+  marmitas: MarmitaSchema,
+  shopChecks: ShopCheckSchema,
 } as const;
 export type BackupTableName = keyof typeof BACKUP_TABLES;

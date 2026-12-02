@@ -1196,3 +1196,32 @@ select.input {
 .heat-legend__swatch.heat__cell--0 {
   background: var(--c-track);
 }
+
+/* Pergunta do agente (cartões de escolha) */
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  background: var(--c-card);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-card);
+}
+.ask__opt {
+  background: var(--c-bg, var(--c-card));
+}
+.ask__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--c-border);
+  border-radius: 6px;
+  color: var(--c-on-accent, #fff);
+}
+.ask__mark--on {
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+}

@@ -163,8 +163,8 @@ export async function sendMessage(userText: string, deps: AgentDeps): Promise<Tu
 
   const q = (deps.ctx as ToolCtx).question;
   const text = q ? [finalText, q.text].filter(Boolean).join('\n\n') : finalText || 'Não consegui responder agora. Tente de novo.';
-  const quickReplies = q && q.options.length ? q.options : undefined;
+  const ask = q && q.options.length ? { header: q.header, multiSelect: q.multiSelect, options: q.options } : undefined;
   const proposalIds = [...deps.ctx.created];
-  await addMessage({ role: 'assistant', text, proposalIds: proposalIds.length ? proposalIds : undefined, quickReplies });
-  return { text, proposalIds, quickReplies: quickReplies ?? [] };
+  await addMessage({ role: 'assistant', text, proposalIds: proposalIds.length ? proposalIds : undefined, ask });
+  return { text, proposalIds, quickReplies: ask ? ask.options.map((o) => o.label) : [] };
 }

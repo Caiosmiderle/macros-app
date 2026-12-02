@@ -287,6 +287,14 @@ export const ChatMessageSchema = z.object({
   proposalIds: z.array(z.string()).optional(),
   /** Respostas rápidas sugeridas pelo agente quando ele faz uma pergunta (toque para responder). */
   quickReplies: z.array(z.string().max(80)).max(6).optional(),
+  /** Pergunta estruturada (estilo "AskUserQuestion"): cartões de opção, escolha única ou múltipla. */
+  ask: z
+    .object({
+      header: z.string().max(24).optional(),
+      multiSelect: z.boolean(),
+      options: z.array(z.object({ label: z.string().min(1).max(80), description: z.string().max(160).optional() })).max(6),
+    })
+    .optional(),
 });
 export type ChatMessage = z.infer<typeof ChatMessageSchema>;
 

@@ -347,14 +347,14 @@ describe('montar a dieta do zero (consulta)', () => {
     expect(r.quickReplies).toEqual(['Manhã', 'Tarde', 'Noite']);
     const last = (await db.chatMessages.orderBy('id').toArray()).at(-1)!;
     expect(last.role).toBe('assistant');
-    expect(last.quickReplies).toEqual(['Manhã', 'Tarde', 'Noite']);
+    expect(last.ask).toEqual({ header: undefined, multiSelect: false, options: [{ label: 'Manhã' }, { label: 'Tarde' }, { label: 'Noite' }] });
   });
 
   it('ask_user sem opções é pergunta aberta (sem botões)', async () => {
     const { fetchImpl } = mockApi(() => tool('t1', 'ask_user', { question: 'Quantas refeições você faz por dia?' }));
     const r = await sendMessage('oi', await deps(fetchImpl));
     expect(r.quickReplies).toEqual([]);
-    expect((await db.chatMessages.orderBy('id').toArray()).at(-1)!.quickReplies).toBeUndefined();
+    expect((await db.chatMessages.orderBy('id').toArray()).at(-1)!.ask).toBeUndefined();
   });
 
   it('sem plano ativo: propõe o plano inteiro, escalado para a meta, e nada muda até aprovar', async () => {
@@ -523,5 +523,17 @@ describe('ajuste dirigido e resposta vazia', () => {
     const r = await sendMessage('baixar carbo', await deps(fetchImpl));
     expect(r.proposalIds).toHaveLength(1);
     expect(r.text).toMatch(/Preparei a proposta/);
+  });
+});
+
+describe('pergunta estruturada (ask_user)', () => {
+  it('guarda cabeçalho, descrições e múltipla escolha; aceita opções em texto simples', async () => {
+    const ctx = await makeAppToolCtx();
+    await executeTool('ask_user', { question: 'O que você não come?', header: 'Restrições', multi_select: true, options: ['Fígado', { label: 'Peixe', description: 'Qualquer tipo' }] }, ctx);
+    expect(ctx.question).toEqual({ text: 'O que você não come?', header: 'Restrições', multiSelect: true, options: [{ label: 'Fígado' }, { label: 'Peixe', description: 'Qualquer tipo' }] });
+  });
+  it('mais de 6 opções é recusado para o modelo corrigir', async () => {
+    const out = await executeTool('ask_user', { question: 'Escolha', options: ['1', '2', '3', '4', '5', '6', '7'] }, await makeAppToolCtx());
+    expect(out.isError).toBe(true);
   });
 });

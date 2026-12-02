@@ -33,7 +33,7 @@ export interface ToolCtx {
   /** Propostas criadas neste turno (o chat mostra os cards). */
   created: string[];
   /** Pergunta feita ao usuário neste turno (ask_user). Quando preenchida, o agente para e espera a resposta. */
-  question: { text: string; options: string[] } | null;
+  question: { text: string; header?: string; multiSelect: boolean; options: { label: string; description?: string }[] } | null;
 }
 
 export async function makeAppToolCtx(): Promise<ToolCtx> {
@@ -84,7 +84,15 @@ const DraftMealInput = z.object({
 });
 
 const schemas = {
-  ask_user: z.object({ question: z.string().min(3).max(400), options: z.array(z.string().min(1).max(80)).max(6).optional() }),
+  ask_user: z.object({
+    question: z.string().min(3).max(400),
+    header: z.string().min(1).max(24).optional(),
+    multi_select: z.boolean().optional(),
+    options: z
+      .array(z.preprocess((o) => (typeof o === 'string' ? { label: o } : o), z.object({ label: z.string().min(1).max(80), description: z.string().max(160).optional() })))
+      .max(6)
+      .optional(),
+  }),
   propose_new_plan: z.object({
     plan_name: z.string().min(2).max(60).optional(),
     reason: z.string().min(3).max(600),
@@ -120,7 +128,7 @@ const itemsSchema = { type: 'array', items: obj({ key: { type: 'string', descrip
 
 const draftItemsSchema = itemsSchema;
 export const TOOL_DEFS: ToolDef[] = [
-  { name: 'ask_user', description: 'Faz UMA pergunta ao usuário e encerra seu turno até ele responder (como um nutricionista na consulta). Ofereça de 2 a 5 opções curtas quando a resposta for de escolha (aparecem como botões; o usuário ainda pode digitar outra coisa); sem opções para resposta livre (ex.: peso, horário). Depois de chamar, não escreva mais nada além de uma frase curta introdutória.', input_schema: obj({ question: { type: 'string' }, options: { type: 'array', items: { type: 'string' }, description: 'Respostas rápidas (opcional)' } }, ['question']) },
+  { name: 'ask_user', description: 'Faz UMA pergunta ao usuário como um cartão de escolha (igual a uma consulta) e encerra seu turno até ele responder. SEMPRE use esta ferramenta para perguntar; nunca termine a vez com uma pergunta só em texto. Dê de 2 a 5 opções curtas (label de até 4 palavras e, se ajudar, uma description de uma frase); o usuário sempre pode escolher "Outro" e digitar. multi_select=true quando mais de uma resposta puder valer (ex.: alimentos que não come). Sem opções só para resposta numérica ou livre (ex.: peso). Antes de chamar, no máximo uma frase curta de contexto.', input_schema: obj({ question: { type: 'string' }, header: { type: 'string', description: 'Rótulo curto do tema, até 3 palavras (ex.: Treino, Restrições)' }, multi_select: { type: 'boolean' }, options: { type: 'array', items: obj({ label: { type: 'string' }, description: { type: 'string' } }, ['label']) } }, ['question']) },
   { name: 'propose_new_plan', description: 'PROPÕE um plano alimentar COMPLETO do zero (2 a 8 refeições, 1 a 4 opções cada; a primeira opção é a padrão). Você escolhe os alimentos (chaves de search_food) e as quantidades iniciais em gramas; o app ESCALA as quantidades para bater a meta de kcal do perfil, iguala as opções de cada refeição e calcula todos os totais. Não altera nada: o usuário aprova ou rejeita (e pode desfazer). Use preview_only para só conferir os totais antes de propor. Se os totais ficarem longe da meta de proteína, ajuste os alimentos e chame de novo.', input_schema: obj({ plan_name: { type: 'string' }, reason: { type: 'string', description: 'Resumo da lógica do plano em 2 a 4 frases' }, meals: { type: 'array', items: obj({ name: { type: 'string' }, time: { type: 'string', description: 'HH:MM' }, note: { type: 'string' }, options: { type: 'array', items: obj({ label: { type: 'string' }, items: draftItemsSchema }, ['label', 'items']) } }, ['name', 'time', 'options']) }, fit_to_target: { type: 'boolean', description: 'Padrão true: escala para a meta de kcal do perfil' }, preview_only: { type: 'boolean', description: 'true: só calcula e devolve os totais, sem criar proposta' } }, ['reason', 'meals']) },
   { name: 'get_profile', description: 'Lê o perfil do usuário e as METAS já calculadas pelo app (kcal, proteína, carbo, gordura, gasto, ritmo, avisos). Use antes de propor qualquer coisa.', input_schema: obj({}) },
   { name: 'get_plan', description: 'Lê o plano alimentar atual: refeições, opções, itens com quantidades e totais calculados, e o total do dia na combinação padrão.', input_schema: obj({}) },
@@ -193,7 +201,7 @@ export async function executeTool(name: string, input: unknown, ctx: ToolCtx): P
     switch (name as ToolName) {
       case 'ask_user': {
         const d = data as unknown as z.infer<typeof schemas.ask_user>;
-        ctx.question = { text: d.question, options: (d.options ?? []).slice(0, 6) };
+        ctx.question = { text: d.question, header: d.header, multiSelect: !!d.multi_select, options: (d.options ?? []).slice(0, 6) };
         return ok({ pergunta_enviada: true, instrucao: 'A pergunta foi mostrada ao usuário. Encerre agora sua resposta e espere ele responder.' });
       }
       case 'propose_new_plan': {

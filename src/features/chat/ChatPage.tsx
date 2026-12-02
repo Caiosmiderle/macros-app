@@ -10,6 +10,7 @@ import { getApiKey, useApiKeyMask } from '../../db/secrets';
 import { getSetting } from '../../db/settings';
 import { useProposals } from '../../db/chatRepo';
 import { BottomSheet, Button, Chip, EmptyState, Icon, Notice, PageHeader } from '../../ui';
+import { AskCard } from './AskCard';
 import { MessageBubble, TypingIndicator } from './MessageBubble';
 import { PreferencesSheet } from './PreferencesSheet';
 import { ProposalCard } from './ProposalCard';
@@ -111,14 +112,8 @@ export function ChatPage() {
               const p = proposals.get(id);
               return p ? <ProposalCard key={id} proposal={p} plan={plan} /> : null;
             })}
-            {i === messages.length - 1 && !busy && m.role === 'assistant' && m.quickReplies?.length ? (
-              <div className="chip-row" role="group" aria-label="Respostas rápidas">
-                {m.quickReplies.map((q) => (
-                  <Chip key={q} onClick={() => void send(q)} disabled={!online}>
-                    {q}
-                  </Chip>
-                ))}
-              </div>
+            {i === messages.length - 1 && !busy && m.role === 'assistant' && (m.ask?.options.length || m.quickReplies?.length) ? (
+              <AskCard ask={m.ask ?? { multiSelect: false, options: (m.quickReplies ?? []).map((label) => ({ label })) }} disabled={!online} onAnswer={(t) => void send(t)} />
             ) : null}
           </div>
         ))}

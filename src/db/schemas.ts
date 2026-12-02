@@ -275,11 +275,80 @@ export type Marmita = z.infer<typeof MarmitaSchema>;
 export const ShopCheckSchema = z.object({ key: z.string().min(1), checked: z.boolean() });
 export type ShopCheck = z.infer<typeof ShopCheckSchema>;
 
+/* ---------- Chat com o agente ---------- */
+export const ChatMessageSchema = z.object({
+  id: z.number().int().optional(),
+  role: z.enum(['user', 'assistant']),
+  text: z.string().max(30000),
+  createdAt: isoDateTime,
+  /** Propostas criadas nesta resposta do agente. */
+  proposalIds: z.array(z.string()).optional(),
+});
+export type ChatMessage = z.infer<typeof ChatMessageSchema>;
+
+export const PreferenceSchema = z.object({
+  id: z.number().int().optional(),
+  kind: z.enum(['like', 'dislike', 'restriction', 'routine', 'goal', 'note']),
+  text: z.string().min(1).max(300),
+  createdAt: isoDateTime,
+});
+export type Preference = z.infer<typeof PreferenceSchema>;
+
+export const ProposalTotalsSchema = z.object({ kcal: z.number(), proteinG: z.number(), carbG: z.number(), fatG: z.number() });
+export type ProposalTotals = z.infer<typeof ProposalTotalsSchema>;
+
+export const ProposalPayloadSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('option'),
+    mealId: z.string(),
+    /** null = criar uma opção nova na refeição; senão, substitui os itens desta opção. */
+    optionId: z.string().nullable(),
+    label: z.string().min(1).max(60),
+    items: z.array(PlanItemSchema).min(1).max(40),
+    makeDefault: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal('substitution'),
+    mealId: z.string(),
+    optionId: z.string(),
+    itemId: z.string(),
+    swapped: z.object({
+      name: z.string(),
+      key: z.string().nullable(),
+      per100g: Per100gSchema.nullable(),
+      grams: z.number().positive(),
+      unit: PlanUnitSchema,
+      qty: z.string().nullable(),
+      subs: PlanItemSchema.shape.subs,
+    }),
+  }),
+  z.object({ kind: z.literal('scale'), targetKcal: z.number().positive() }),
+]);
+export type ProposalPayload = z.infer<typeof ProposalPayloadSchema>;
+
+export const ProposalSchema = z.object({
+  id: z.string().min(3),
+  createdAt: isoDateTime,
+  status: z.enum(['pending', 'approved', 'rejected', 'undone']),
+  title: z.string().max(160),
+  reason: z.string().max(600).nullable(),
+  payload: ProposalPayloadSchema,
+  /** Totais do dia (combinação padrão) antes e depois, calculados pelo app (nunca pela IA). */
+  dayBefore: ProposalTotalsSchema,
+  dayAfter: ProposalTotalsSchema,
+  /** Totais da opção/item antes e depois (null quando não se aplica). */
+  partBefore: ProposalTotalsSchema.nullable(),
+  partAfter: ProposalTotalsSchema.nullable(),
+  /** Plano antes da aprovação, para desfazer. */
+  prevPlan: z.unknown().nullable().optional(),
+});
+export type Proposal = z.infer<typeof ProposalSchema>;
+
 export const SecretSchema = z.object({ key: z.string(), value: z.string() });
 export type Secret = z.infer<typeof SecretSchema>;
 
 /** Versão do esquema do banco e do arquivo de backup. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 /** Tabelas que entram no backup (a chave da IA NUNCA entra). */
 export const BACKUP_TABLES = {
@@ -301,5 +370,8 @@ export const BACKUP_TABLES = {
   weekSlots: WeekSlotSchema,
   marmitas: MarmitaSchema,
   shopChecks: ShopCheckSchema,
+  chatMessages: ChatMessageSchema,
+  proposals: ProposalSchema,
+  preferences: PreferenceSchema,
 } as const;
 export type BackupTableName = keyof typeof BACKUP_TABLES;

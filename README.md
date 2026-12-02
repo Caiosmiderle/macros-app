@@ -47,6 +47,17 @@ alimento com a TACO, compara os macros de cada opção com os do PDF (alerta aci
 rótulo ou deduz pela diferença. O formato do arquivo está em `src/plan/importSchema.ts`. Seu plano pessoal fica em
 `private/` (ignorado pelo git).
 
+## Agente nutricionista (chat)
+
+O chat usa a **sua** chave da Anthropic, direto do navegador. O agente lê perfil e plano por ferramentas, calcula tudo
+pelo código do app (a IA não calcula nada) e **só propõe**: cada mudança aparece como card com antes/depois e total do
+dia, e só altera o plano se você aprovar (com Desfazer). Mensagens antigas viram resumo em vez de serem reenviadas, o
+teto de tokens por requisição é configurável e o texto da IA nunca é renderizado como HTML. As mensagens, o perfil e o
+plano vão para a Anthropic pela sua chave; use uma chave dedicada, com limite de gasto baixo.
+
+Em **Plano → Importar de texto ou PDF (IA)** a IA só estrutura o plano no formato do app; a revisão item a item é
+obrigatória antes de salvar.
+
 ## Desenvolvimento
 
 ```bash

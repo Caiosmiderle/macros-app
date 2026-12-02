@@ -1,4 +1,4 @@
-import { ChartLine, MessageCircle, type LucideIcon } from 'lucide-react';
+import { ChartLine, type LucideIcon } from 'lucide-react';
 import { Card, EmptyState, PageHeader } from '../ui';
 
 function Soon({ title, icon, text }: { title: string; icon: LucideIcon; text: string }) {
@@ -12,9 +12,6 @@ function Soon({ title, icon, text }: { title: string; icon: LucideIcon; text: st
   );
 }
 
-export const Chat = () => (
-  <Soon title="Chat" icon={MessageCircle} text="O agente nutricionista chega depois do plano. Ele vai propor mudanças e você aprova." />
-);
 export const Progress = () => (
   <Soon title="Progresso" icon={ChartLine} text="Gráficos de peso, kcal e proteína chegam na fase final." />
 );

@@ -15,6 +15,7 @@ import { replaceInPlan } from '../../plan/swapApply';
 import { SubstituteSheet } from './SubstituteSheet';
 import type { PlanItem } from '../../db/schemas';
 import { AddToOptionSheet } from './AddToOptionSheet';
+import { ImportAIButton } from './ImportAIButton';
 import { ImportButton } from './ImportButton';
 import { PlanItemSheet } from './PlanItemSheet';
 
@@ -41,6 +42,7 @@ export function PlanPage() {
             action={
               <div className="stack">
                 <ImportButton />
+                <ImportAIButton />
                 <Button
                   size="lg"
                   block
@@ -132,6 +134,7 @@ export function PlanPage() {
         <div className="stack">
           <CardTitle hint="Importar de novo substitui o plano ativo (o anterior fica guardado no backup até você excluir).">Gerenciar plano</CardTitle>
           <ImportButton label="Importar outro plano" variant="secondary" />
+          <ImportAIButton />
           <HoldButton
             icon={Trash2}
             label="Segure para excluir o plano"

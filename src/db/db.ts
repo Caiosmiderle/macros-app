@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { BodyComp, CustomFood, DayMeal, DayMeta, Marmita, Plan, Price, ShopCheck, WeekSlot, YieldFactor, DiaryEntry, Favorite, Profile, Recipe, Secret, Setting, Water, Weight, Workout } from './schemas';
+import type { BodyComp, ChatMessage, CustomFood, DayMeal, DayMeta, Marmita, Plan, Preference, Price, Proposal, ShopCheck, WeekSlot, YieldFactor, DiaryEntry, Favorite, Profile, Recipe, Secret, Setting, Water, Weight, Workout } from './schemas';
 
 export class MacrosDB extends Dexie {
   profile!: EntityTable<Profile, 'id'>;
@@ -20,6 +20,9 @@ export class MacrosDB extends Dexie {
   weekSlots!: EntityTable<WeekSlot, 'key'>;
   marmitas!: EntityTable<Marmita, 'id'>;
   shopChecks!: EntityTable<ShopCheck, 'key'>;
+  chatMessages!: EntityTable<ChatMessage, 'id'>;
+  proposals!: EntityTable<Proposal, 'id'>;
+  preferences!: EntityTable<Preference, 'id'>;
   /** Segredos locais (chave da IA). Fora do backup. */
   secrets!: EntityTable<Secret, 'key'>;
 
@@ -54,6 +57,12 @@ export class MacrosDB extends Dexie {
       weekSlots: 'key, date',
       marmitas: '++id, status, expiresAt, forDate',
       shopChecks: 'key',
+    });
+    // v5: chat do agente, propostas (aprovadas só por você) e memória de preferências.
+    this.version(5).stores({
+      chatMessages: '++id',
+      proposals: 'id, status',
+      preferences: '++id, kind',
     });
   }
 }

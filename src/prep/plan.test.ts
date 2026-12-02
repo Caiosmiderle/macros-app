@@ -4,7 +4,7 @@ import { buildBackup, parseBackup, restoreBackup } from '../db/backup';
 import { db } from '../db/db';
 import { cookBatch, setMarmitaStatus, setSlotSource } from '../db/prepRepo';
 import { eatMeal, uneatMeal } from '../db/planRepo';
-import type { Plan } from '../db/schemas';
+import { SCHEMA_VERSION, type Plan } from '../db/schemas';
 import { setSetting } from '../db/settings';
 import { datesFrom, shoppingDemand, slotKey, slotSource, splitSlots, uncoveredSlots, type ItemResolver } from './plan';
 import { resolveYield } from './yields';
@@ -126,7 +126,7 @@ describe('backup v4', () => {
     await db.yieldFactors.put({ key: 'taco:arroz', factor: 2.48, origin: 'calibrated' });
     await db.priceBook.put({ key: 'taco:arroz', name: 'Arroz', pricePerKg: 6, packG: 5000 });
     const b = await buildBackup();
-    expect(b.schemaVersion).toBe(4);
+    expect(b.schemaVersion).toBe(SCHEMA_VERSION);
     const parsed = parseBackup(JSON.stringify(b));
     if (!parsed.ok) throw new Error(parsed.error);
     for (const t of db.tables) await t.clear();

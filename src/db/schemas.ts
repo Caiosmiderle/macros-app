@@ -327,6 +327,11 @@ export const ProposalPayloadSchema = z.discriminatedUnion('kind', [
     }),
   }),
   z.object({ kind: z.literal('scale'), targetKcal: z.number().positive() }),
+  /** Muda só a quantidade (g) de itens escolhidos, em qualquer refeição/opção (ex.: baixar o carboidrato). */
+  z.object({
+    kind: z.literal('adjust'),
+    changes: z.array(z.object({ mealId: z.string(), optionId: z.string(), itemId: z.string(), grams: z.number().positive().max(5000) })).min(1).max(30),
+  }),
   /** Plano inteiro montado do zero (vira o plano ativo; o anterior fica guardado para desfazer). */
   z.object({ kind: z.literal('plan'), plan: PlanSchema }),
 ]);

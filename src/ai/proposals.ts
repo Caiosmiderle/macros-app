@@ -28,6 +28,19 @@ export function applyPayload(plan: Plan, payload: ProposalPayload): Plan {
     return fitToKcal(plan, payload.targetKcal).plan;
   }
 
+  if (payload.kind === 'adjust') {
+    let next = plan;
+    for (const c of payload.changes) {
+      const item = plan.meals.find((m) => m.id === c.mealId)?.options.find((o) => o.id === c.optionId)?.items.find((i) => i.id === c.itemId);
+      if (!item) throw new ProposalError('Algum item da proposta não existe mais no plano.');
+      next = {
+        ...next,
+        meals: next.meals.map((m) => (m.id !== c.mealId ? m : { ...m, options: m.options.map((o) => (o.id !== c.optionId ? o : { ...o, pdf: null, items: o.items.map((i) => (i.id === c.itemId ? { ...i, grams: c.grams, qty: null } : i)) })) })),
+      };
+    }
+    return next;
+  }
+
   const meal = plan.meals.find((m) => m.id === payload.mealId);
   if (!meal) throw new ProposalError('A refeição da proposta não existe mais no plano.');
 
@@ -55,7 +68,7 @@ export function applyPayload(plan: Plan, payload: ProposalPayload): Plan {
 
 function partTotals(plan: Plan, payload: ProposalPayload): { before: ProposalTotals | null; after: ProposalTotals | null; afterPlan: Plan } {
   const afterPlan = applyPayload(plan, payload);
-  if (payload.kind === 'scale' || payload.kind === 'plan') return { before: null, after: null, afterPlan };
+  if (payload.kind === 'scale' || payload.kind === 'plan' || payload.kind === 'adjust') return { before: null, after: null, afterPlan };
   const meal = plan.meals.find((m) => m.id === payload.mealId)!;
   if (payload.kind === 'substitution') {
     const pick = (p: Plan) => p.meals.find((m) => m.id === payload.mealId)?.options.find((o) => o.id === payload.optionId)?.items.find((i) => i.id === payload.itemId);

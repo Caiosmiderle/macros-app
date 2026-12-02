@@ -87,6 +87,24 @@ export function ProposalCard({ proposal, plan }: { proposal: Proposal; plan: Pla
           </div>
         )}
 
+        {p.kind === 'adjust' && (
+          <div>
+            <p className="field__label">Quantidades</p>
+            {p.changes.map((c) => {
+              const it = plan?.meals.find((m) => m.id === c.mealId)?.options.find((o) => o.id === c.optionId)?.items.find((i) => i.id === c.itemId);
+              const meal = plan?.meals.find((m) => m.id === c.mealId);
+              return (
+                <div className="list-item" key={`${c.mealId}-${c.optionId}-${c.itemId}`}>
+                  <div className="grow">
+                    <p className="strong clamp-2">{it?.name ?? 'Item'}</p>
+                    <p className="muted num">{meal ? `${meal.name} · ` : ''}{pending && it ? `${fmtTrim(it.grams ?? 0)} → ` : ''}{fmtTrim(c.grams)} g</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {p.kind === 'option' && (
           <div>
             <p className="field__label">Itens</p>

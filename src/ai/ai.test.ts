@@ -476,3 +476,52 @@ describe('montar a dieta do zero (consulta)', () => {
     expect(r.text).toMatch(/cortada/);
   });
 });
+
+describe('ajuste dirigido e resposta vazia', () => {
+  it('propose_adjust_items muda só os itens pedidos; aprovar aplica e desfazer volta', async () => {
+    const ctx = await makeAppToolCtx();
+    const out = await executeTool('propose_adjust_items', { reason: 'baixar carbo', changes: [{ item_id: 'arroz', grams: 100 }, { item_id: 'pao', grams: 30 }] }, ctx);
+    expect(out.isError).toBe(false);
+    const r = JSON.parse(out.content);
+    expect(r.totaisDoDiaDepois.kcal).toBeLessThan(r.totaisDoDiaAntes.kcal);
+    expect((await getActivePlan())!.meals[0].options[0].items[0].grams).toBe(175);
+    expect(await approveProposal(r.proposta)).toEqual({ ok: true });
+    const after = (await getActivePlan())!;
+    expect(after.meals[0].options[0].items[0].grams).toBe(100);
+    expect(after.meals[0].options[0].items[1].grams).toBe(150);
+    expect(after.meals[1].options[0].items[0].grams).toBe(30);
+    expect(await undoProposal(r.proposta)).toBe(true);
+    expect((await getActivePlan())!.meals[0].options[0].items[0].grams).toBe(175);
+  });
+  it('item inexistente, "à vontade" ou sem plano voltam como erro', async () => {
+    const ctx = await makeAppToolCtx();
+    expect((await executeTool('propose_adjust_items', { reason: 'x1', changes: [{ item_id: 'nao-existe', grams: 10 }] }, ctx)).isError).toBe(true);
+    await db.plans.clear();
+    await setSetting('activePlanId', null);
+    expect((await executeTool('propose_adjust_items', { reason: 'x1', changes: [{ item_id: 'arroz', grams: 10 }] }, await makeAppToolCtx())).isError).toBe(true);
+  });
+  it('resposta final vazia depois de ferramentas: pede de novo em texto, sem ferramentas', async () => {
+    const empty = { content: [], stop_reason: 'end_turn' };
+    const { fetchImpl, calls } = mockApi((n) => (n === 1 ? tool('a', 'get_plan', {}) : n === 2 ? empty : text('Não existe ferramenta para isso, mas posso ajustar quantidades.')));
+    const r = await sendMessage('Melhor abaixar apenas o carbo', await deps(fetchImpl));
+    expect(calls).toHaveLength(3);
+    expect(calls[2].body.tool_choice).toEqual({ type: 'none' });
+    expect(r.text).toMatch(/posso ajustar/);
+    const last = calls[2].body.messages.at(-1)!;
+    expect(last.role).toBe('user');
+    expect(JSON.stringify(last.content)).toMatch(/Responda agora/);
+  });
+  it('vazia logo na primeira resposta (sem ferramentas) também tenta de novo', async () => {
+    const { fetchImpl, calls } = mockApi((n) => (n === 1 ? { content: [], stop_reason: 'end_turn' } : text('Oi! Como posso ajudar?')));
+    const r = await sendMessage('oi', await deps(fetchImpl));
+    expect(calls).toHaveLength(2);
+    expect(r.text).toBe('Oi! Como posso ajudar?');
+  });
+  it('se criou proposta e a resposta final vem vazia mesmo assim, usa um texto padrão (nunca "não consegui")', async () => {
+    const empty = { content: [], stop_reason: 'end_turn' };
+    const { fetchImpl } = mockApi((n) => (n === 1 ? tool('a', 'propose_adjust_items', { reason: 'baixar carbo', changes: [{ item_id: 'arroz', grams: 100 }] }) : empty));
+    const r = await sendMessage('baixar carbo', await deps(fetchImpl));
+    expect(r.proposalIds).toHaveLength(1);
+    expect(r.text).toMatch(/Preparei a proposta/);
+  });
+});

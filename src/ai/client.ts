@@ -41,7 +41,7 @@ export interface ApiBody {
   system?: string;
   messages: ApiMessage[];
   tools?: ToolDef[];
-  tool_choice?: { type: 'auto' } | { type: 'tool'; name: string };
+  tool_choice?: { type: 'auto' } | { type: 'none' } | { type: 'tool'; name: string };
 }
 
 export interface ApiResponse {

@@ -2,7 +2,7 @@ import { addMessage } from '../db/chatRepo';
 import { db } from '../db/db';
 import type { ChatMessage, Preference } from '../db/schemas';
 import { getSetting, setSetting } from '../db/settings';
-import { callClaude, type ApiMessage, type ContentBlock, type ToolResultBlock, type ToolUseBlock } from './client';
+import { AiError, callClaude, type ApiMessage, type ContentBlock, type ToolResultBlock, type ToolUseBlock } from './client';
 import { SYSTEM_PROMPT, SUMMARY_PROMPT } from './system';
 import { executeTool, TOOL_DEFS, type ToolCtx } from './tools';
 
@@ -143,6 +143,23 @@ export async function sendMessage(userText: string, deps: AgentDeps): Promise<Tu
     if (deps.ctx.question) break; // fez uma pergunta: para aqui e espera a resposta do usuário
     if (round === MAX_TOOL_ROUNDS - 1 && !finalText) finalText = 'Não consegui concluir com as ferramentas. Pode reformular o pedido?';
   }
+
+  // Resposta final vazia (acontece depois de ferramentas): pede de novo, sem ferramentas, uma resposta em texto.
+  if (!finalText && !(deps.ctx as ToolCtx).question && messages.length) {
+    const nudge = 'Responda agora ao usuário em texto, em poucas frases: diga o que fez ou propôs e por quê, ou explique o que não deu para fazer.';
+    const last = messages[messages.length - 1];
+    const retry: ApiMessage[] =
+      last.role === 'user'
+        ? [...messages.slice(0, -1), { role: 'user', content: typeof last.content === 'string' ? `${last.content}\n\n${nudge}` : [...last.content, { type: 'text', text: nudge }] }]
+        : [...messages, { role: 'user', content: nudge }];
+    try {
+      const res = await callClaude({ apiKey: deps.apiKey, model: deps.model, fetchImpl: deps.fetchImpl, signal: deps.signal, body: { max_tokens: deps.maxTokens, system, messages: retry, tools: TOOL_DEFS, tool_choice: { type: 'none' } } });
+      finalText = res.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('\n').trim();
+    } catch (e) {
+      if (e instanceof AiError && e.kind === 'aborted') throw e;
+    }
+  }
+  if (!finalText && deps.ctx.created.length) finalText = 'Preparei a proposta acima. Confira o antes e depois e aprove ou rejeite.';
 
   const q = (deps.ctx as ToolCtx).question;
   const text = q ? [finalText, q.text].filter(Boolean).join('\n\n') : finalText || 'Não consegui responder agora. Tente de novo.';

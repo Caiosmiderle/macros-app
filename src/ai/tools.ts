@@ -105,6 +105,10 @@ const schemas = {
     make_default: z.boolean().optional(),
   }),
   propose_substitution: z.object({ meal_id: z.string(), option_id: z.string(), item_id: z.string(), food_key: z.string().min(3), reason: z.string().min(3).max(500) }),
+  propose_adjust_items: z.object({
+    reason: z.string().min(3).max(500),
+    changes: z.array(z.object({ item_id: z.string(), grams: z.number().positive().max(5000), meal_id: z.string().optional(), option_id: z.string().optional() })).min(1).max(30),
+  }),
   propose_scale_to_target: z.object({ target_kcal: z.number().min(800).max(6000).optional(), reason: z.string().min(3).max(500) }),
   save_preference: z.object({ kind: z.enum(['like', 'dislike', 'restriction', 'routine', 'goal', 'note']), text: z.string().min(2).max(300) }),
 } as const;
@@ -124,6 +128,7 @@ export const TOOL_DEFS: ToolDef[] = [
   { name: 'calc_macros', description: 'Calcula kcal e macros de uma lista de alimentos (chave + gramas). É a ÚNICA fonte de números.', input_schema: obj({ items: itemsSchema }, ['items']) },
   { name: 'propose_meal_option', description: 'PROPÕE uma opção de refeição (nova, ou substituindo os itens de uma existente). Não altera o plano: o usuário aprova ou rejeita. Os totais são calculados pelo app.', input_schema: obj({ meal_id: { type: 'string' }, option_id: { type: 'string', description: 'Omitir para criar uma opção nova' }, label: { type: 'string' }, items: itemsSchema, reason: { type: 'string', description: 'Por que esta proposta, em 1 a 2 frases' }, make_default: { type: 'boolean' } }, ['meal_id', 'label', 'items', 'reason']) },
   { name: 'propose_substitution', description: 'PROPÕE trocar um item por outro alimento equivalente. A quantidade é calculada pelo app (lista prescrita ou equivalência de macro). Não altera o plano.', input_schema: obj({ meal_id: { type: 'string' }, option_id: { type: 'string' }, item_id: { type: 'string' }, food_key: { type: 'string' }, reason: { type: 'string' } }, ['meal_id', 'option_id', 'item_id', 'food_key', 'reason']) },
+  { name: 'propose_adjust_items', description: 'PROPÕE mudar só a quantidade (em gramas) de itens específicos do plano, em qualquer refeição ou opção. Use para ajustes dirigidos: baixar só o carboidrato (arroz, pão, massa), subir a proteína, tirar um pouco de gordura. Os ids vêm de get_plan; os totais antes/depois são calculados pelo app (confira com calc_macros ou pelo retorno e, se não ficou como o usuário quer, proponha de novo). Não altera o plano.', input_schema: obj({ reason: { type: 'string' }, changes: { type: 'array', items: obj({ item_id: { type: 'string' }, grams: { type: 'number', description: 'Nova quantidade total em gramas' }, meal_id: { type: 'string', description: 'Só se o item_id se repetir' }, option_id: { type: 'string' } }, ['item_id', 'grams']) } }, ['reason', 'changes']) },
   { name: 'propose_scale_to_target', description: 'PROPÕE escalar todas as quantidades da combinação padrão para bater a meta de kcal (padrão: a meta do perfil). Não altera o plano.', input_schema: obj({ target_kcal: { type: 'number' }, reason: { type: 'string' } }, ['reason']) },
   { name: 'save_preference', description: 'Guarda uma preferência ou restrição do usuário (gosta, não gosta, rotina, objetivo) para lembrar em conversas futuras.', input_schema: obj({ kind: { type: 'string', enum: ['like', 'dislike', 'restriction', 'routine', 'goal', 'note'] }, text: { type: 'string' } }, ['kind', 'text']) },
 ];
@@ -329,6 +334,23 @@ export async function executeTool(name: string, input: unknown, ctx: ToolCtx): P
         });
         ctx.created.push(prop.id);
         return ok({ proposta: prop.id, status: 'pendente (o usuário precisa aprovar)', origem: pick.source === 'prescribed' ? 'lista prescrita' : 'calculada pelo app', gramas: pick.grams, antes: prop.partBefore, depois: prop.partAfter, totaisDoDiaDepois: prop.dayAfter });
+      }
+      case 'propose_adjust_items': {
+        const d = data as unknown as z.infer<typeof schemas.propose_adjust_items>;
+        const plan = await ctx.getPlan();
+        if (!plan) return fail('Não há plano ativo para propor mudanças.');
+        const changes: { mealId: string; optionId: string; itemId: string; grams: number }[] = [];
+        for (const c of d.changes) {
+          const hits = plan.meals.flatMap((m) => m.options.flatMap((o) => o.items.filter((i) => i.id === c.item_id && (!c.meal_id || m.id === c.meal_id) && (!c.option_id || o.id === c.option_id)).map((i) => ({ m, o, i }))));
+          if (!hits.length) return fail(`Item não encontrado: ${c.item_id}. Use get_plan para ver os ids.`);
+          if (hits.length > 1) return fail(`O item ${c.item_id} aparece mais de uma vez: informe meal_id e option_id.`);
+          const { m, o, i } = hits[0];
+          if (i.free || i.grams == null) return fail(`"${i.name}" é "à vontade" e não tem quantidade.`);
+          changes.push({ mealId: m.id, optionId: o.id, itemId: i.id, grams: c.grams });
+        }
+        const prop = await ctx.makeProposal(plan, { title: `Ajustar ${changes.length} ${changes.length === 1 ? 'quantidade' : 'quantidades'}`, reason: d.reason, payload: { kind: 'adjust', changes } });
+        ctx.created.push(prop.id);
+        return ok({ proposta: prop.id, status: 'pendente (o usuário precisa aprovar)', totaisDoDiaAntes: prop.dayBefore, totaisDoDiaDepois: prop.dayAfter });
       }
       case 'propose_scale_to_target': {
         const d = data as unknown as z.infer<typeof schemas.propose_scale_to_target>;

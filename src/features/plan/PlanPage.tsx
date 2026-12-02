@@ -9,7 +9,7 @@ import { useProfileData } from '../../lib/useProfileData';
 import { compareToPdf } from '../../plan/validate';
 import { planSummaryText } from '../../plan/text';
 import { dayTotalFor, defaultOption, itemMacros, optionTotals } from '../../plan/totals';
-import { Badge, Bar, Button, Card, CardTitle, Chip, Collapsible, CopyButton, EmptyState, HoldButton, Notice, PageHeader, useSnackbar } from '../../ui';
+import { AnimatedNumber, Badge, Bar, Button, Card, CardTitle, Chip, Collapsible, CopyButton, EmptyState, HoldButton, Notice, PageHeader, useSnackbar } from '../../ui';
 import { FitSheet, MealEditSheet } from './PlanBuilderSheets';
 import { replaceInPlan } from '../../plan/swapApply';
 import { SubstituteSheet } from './SubstituteSheet';
@@ -75,7 +75,7 @@ export function PlanPage() {
           <div>
             <p className="muted">Total do dia (combinação padrão)</p>
             <p className="big-num num">
-              {fmt(total.kcal)}
+              <AnimatedNumber value={total.kcal} />
               <span className="muted"> kcal</span>
             </p>
           </div>

@@ -6,7 +6,7 @@ import { fmt, fmtTrim, fmtWeight, dayLabel } from '../../lib/format';
 import { optionItems, datesFrom, demandInputs, splitSlots, uncoveredSlots } from '../../prep/plan';
 import { aggregateDemand, bestHorizon, marmitaCost } from '../../prep/purchase';
 import { splitStorage } from '../../prep/shelf';
-import { Badge, Button, Card, CardTitle, Chip, DateInput, EmptyState, Notice, useSnackbar } from '../../ui';
+import { AnimatedNumber, Badge, Button, Card, CardTitle, Checkbox, Chip, DateInput, EmptyState, Notice, useSnackbar } from '../../ui';
 import { CalibrateSheet } from './CalibrateSheet';
 import type { Prep } from './usePrep';
 
@@ -16,6 +16,7 @@ export function PreparoTab({ prep, onCooked }: { prep: Prep; onCooked: () => voi
   const { plan, eligible, rules, sources, stock, info, resolve } = prep;
   const [cookDate, setCookDate] = useState(todayISO());
   const [days, setDays] = useState(5);
+  const [separated, setSeparated] = useState<Set<string>>(new Set()); // ingredientes já pesados nesta ficha
   const [calibrate, setCalibrate] = useState<{ key: string; name: string; factor: number } | null>(null);
   const snack = useSnackbar();
 
@@ -96,11 +97,26 @@ export function PreparoTab({ prep, onCooked }: { prep: Prep; onCooked: () => voi
 
           <Card>
             <div className="stack">
-              <CardTitle hint="Cru a separar e cozido total, por ingrediente (já com margem de perda).">Ficha de preparo</CardTitle>
+              <CardTitle hint="Cru a separar e cozido total, por ingrediente (já com margem de perda). Marque o que já pesou.">Ficha de preparo</CardTitle>
+              <p className="muted num">
+                <AnimatedNumber value={calc.demand.filter((d) => separated.has(d.key)).length} /> de {calc.demand.length} separados
+              </p>
               {calc.demand.map((d) => (
                 <div className="list-item" key={d.key}>
+                  <Checkbox
+                    checked={separated.has(d.key)}
+                    label={`${separated.has(d.key) ? 'Desmarcar' : 'Marcar'} ${d.name} como separado`}
+                    onChange={(v) =>
+                      setSeparated((prev) => {
+                        const n = new Set(prev);
+                        if (v) n.add(d.key);
+                        else n.delete(d.key);
+                        return n;
+                      })
+                    }
+                  />
                   <div className="grow">
-                    <p className="strong clamp-2">{d.name}</p>
+                    <p className={`strong clamp-2 ${separated.has(d.key) ? 'struck' : ''}`}>{d.name}</p>
                     <p className="num">
                       Cru: <strong>{fmtWeight(d.rawG)}</strong> · Cozido: {fmtWeight(d.servedG)}
                     </p>

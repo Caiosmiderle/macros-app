@@ -4,7 +4,7 @@ import type { Marmita } from '../../db/schemas';
 import { todayISO } from '../../domain/dates';
 import { dayLabel, fmtTrim } from '../../lib/format';
 import { fifoPick, freshness } from '../../prep/shelf';
-import { Badge, Button, Card, CopyButton, EmptyState, Icon, useSnackbar } from '../../ui';
+import { Badge, Button, Card, CopyButton, EmptyState, Icon, SwipeRow, useSnackbar } from '../../ui';
 import { Package } from 'lucide-react';
 import type { Prep } from './usePrep';
 
@@ -44,6 +44,7 @@ export function EstoqueTab({ prep }: { prep: Prep }) {
         const f = freshness(m.expiresAt, today);
         return (
           <Card key={m.id}>
+            <SwipeRow actionLabel="Descartar" onAction={() => void mark(m, 'descartada')}>
             <div className="stack">
               <div className="row row--spread">
                 <div>
@@ -65,6 +66,7 @@ export function EstoqueTab({ prep }: { prep: Prep }) {
                 <CopyButton getText={() => label(m)} label="Etiqueta" />
               </div>
             </div>
+            </SwipeRow>
           </Card>
         );
       })}

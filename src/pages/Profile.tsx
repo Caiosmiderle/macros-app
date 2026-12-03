@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { Settings as SettingsIcon } from 'lucide-react';
 import { db } from '../db/db';
 import { ProfileSchema, type Profile as ProfileT } from '../db/schemas';
-import { todayISO } from '../domain/dates';
+import { daysBetween, todayISO } from '../domain/dates';
 import { assessPace } from '../domain/macros';
-import { goalOf, GOAL_LABEL, PACE_PRESETS, type Goal } from '../domain/goal';
+import { BULK_BF_NOTE_PCT, goalOf, GOAL_LABEL, PACE_PRESETS, type Goal } from '../domain/goal';
+import { BODY_COMP_MAX_AGE_DAYS } from '../domain/energy';
 import { fmt } from '../lib/format';
 import { useProfileData } from '../lib/useProfileData';
 import { Button, Card, CardTitle, Chip, NumberInput, Notice, PageHeader, Tabs, useSnackbar } from '../ui';
@@ -134,6 +135,8 @@ export function Profile() {
   const level = assessPace(pace, draft.goal).level;
   const weeklyKg = ((draft.weightKg ?? 0) * pace) / 100;
   const bulk = draft.goal === 'bulk';
+  const recentFat = bodyComps.find((b) => b.bodyFatPct != null && daysBetween(b.date, todayISO()) < BODY_COMP_MAX_AGE_DAYS)?.bodyFatPct ?? null;
+  const highFatForBulk = bulk && recentFat != null && recentFat >= BULK_BF_NOTE_PCT[draft.sex];
   const presetIndex = pace <= 0 ? -1 : level === 'conservative' ? 0 : level === 'moderate' ? 1 : 2;
 
   function setGoal(g: Goal) {
@@ -211,6 +214,7 @@ export function Profile() {
                 error={errors.weeklyPacePct}
                 hint={weeklyKg > 0 ? `≈ ${fmt(weeklyKg, 2)} kg ${bulk ? 'de ganho' : 'de perda'} por semana com o peso informado.` : undefined}
               />
+              {highFatForBulk && <Notice tone="info">Seu % de gordura mais recente é {fmt(recentFat as number, 1)}%. Com gordura mais alta, ganhar massa tende a render mais gordura junto; com gordura mais baixa e um superávit pequeno o ganho fica mais limpo. A escolha é sua.</Notice>}
               {level === 'too-aggressive' && <Notice tone="warn">{bulk ? 'Acima de 0,5% por semana a maior parte do ganho tende a ser gordura.' : 'Acima de 1% por semana o risco de perder massa magra é alto.'}</Notice>}
             </>
           )}

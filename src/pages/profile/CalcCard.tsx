@@ -1,5 +1,6 @@
 import type { Profile } from '../../db/schemas';
 import type { ProfileCalc } from '../../domain/profileCalc';
+import { phaseFromCalories, PHASE_LABEL } from '../../domain/goal';
 import { fmt, fmtSigned } from '../../lib/format';
 import { Badge, Card, CardTitle, Notice } from '../../ui';
 
@@ -93,24 +94,33 @@ export function CalcCard({ profile: p, calc }: { profile: Profile; calc: Profile
 export function DietCompareCard({ calc, dietKcal }: { calc: ProfileCalc; dietKcal: number }) {
   const d = calc.diet;
   if (!d) return null;
+  const tdee = calc.expenditure.total;
+  const { phase } = phaseFromCalories(dietKcal, tdee);
   const abs = Math.abs(d.diff);
-  const title = d.status === 'deficit' ? 'Déficit' : d.status === 'surplus' ? 'Superávit' : 'Manutenção';
   const sentence =
-    d.status === 'maintenance'
-      ? `Sua dieta atual (${fmt(dietKcal)} kcal) está praticamente no seu gasto estimado de ${fmt(calc.expenditure.total)} kcal: manutenção.`
-      : `Sua dieta atual (${fmt(dietKcal)} kcal) está ${fmt(abs)} kcal ${d.diff < 0 ? 'abaixo' : 'acima'} do seu gasto estimado de ${fmt(calc.expenditure.total)} kcal: ${title.toLowerCase()}, cerca de ${fmt(Math.abs(d.weeklyKg), 2)} kg por semana (${fmt(Math.abs(d.weeklyPct), 2)}% do peso).`;
+    phase === 'maintain'
+      ? `Sua dieta atual (${fmt(dietKcal)} kcal) está praticamente no seu gasto estimado de ${fmt(tdee)} kcal: manutenção.`
+      : `Sua dieta atual (${fmt(dietKcal)} kcal) está ${fmt(abs)} kcal ${d.diff < 0 ? 'abaixo' : 'acima'} do seu gasto estimado de ${fmt(tdee)} kcal: ${phase === 'cut' ? 'déficit' : 'superávit'}, cerca de ${fmt(Math.abs(d.weeklyKg), 2)} kg por semana (${fmt(Math.abs(d.weeklyPct), 2)}% do peso).`;
   const vsTarget = dietKcal - calc.pace.target;
+  const mismatch = phase !== calc.goal;
   return (
     <Card>
       <div className="stack">
         <div className="row row--spread">
-          <CardTitle>Dieta atual × gasto</CardTitle>
-          <Badge tone={d.status === 'maintenance' ? 'accent' : 'neutral'}>{title}</Badge>
+          <CardTitle hint="A fase vem das calorias: dieta comparada ao gasto estimado, não do objetivo escolhido.">Fase atual pelas calorias</CardTitle>
+          <Badge tone={phase === 'maintain' ? 'accent' : 'neutral'}>{PHASE_LABEL[phase]}</Badge>
         </div>
         <p>{sentence}</p>
         <p className="muted">
           Em relação à meta do ritmo escolhido ({fmt(calc.pace.target)} kcal): {fmtSigned(vsTarget)} kcal.
         </p>
+        {mismatch && (
+          <Notice tone="info">
+            {`Objetivo escolhido: ${PHASE_LABEL[calc.goal]}. Pelas calorias da dieta atual você está em ${PHASE_LABEL[phase]}. ${
+              calc.goal === 'bulk' ? `Para estar em bulk a dieta precisa passar do gasto (a meta do seu ritmo é ${fmt(calc.pace.target)} kcal).` : calc.goal === 'cut' ? `Para estar em cut a dieta precisa ficar abaixo do gasto (a meta do seu ritmo é ${fmt(calc.pace.target)} kcal).` : `Para manter, a dieta precisa ficar perto do gasto (${fmt(tdee)} kcal).`
+            }`}
+          </Notice>
+        )}
       </div>
     </Card>
   );

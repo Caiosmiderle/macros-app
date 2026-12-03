@@ -6,6 +6,7 @@ import { buildCalcPool, groupOfItem } from '../features/plan/swapPool';
 import { todayISO } from '../domain/dates';
 import { macrosFor } from '../domain/nutrition';
 import { computeProfile } from '../domain/profileCalc';
+import { phaseFromCalories, PHASE_LABEL } from '../domain/goal';
 import type { Plan, PlanItem, Preference, Proposal } from '../db/schemas';
 import { getActivePlan } from '../db/planRepo';
 import { getSetting } from '../db/settings';
@@ -58,6 +59,7 @@ export async function makeAppToolCtx(): Promise<ToolCtx> {
         targets: { kcal: r0(c.pace.target), proteinG: r0(c.macros.proteinG), carbG: r0(c.macros.carbG), fatG: r0(c.macros.fatG) },
         saldoCaloricoKcal: r0(-c.pace.deficit),
         currentDietKcal: profile.currentDietKcal,
+        fasePelasCalorias: profile.currentDietKcal ? PHASE_LABEL[phaseFromCalories(profile.currentDietKcal, c.expenditure.total).phase] : null,
         warnings: c.warnings,
       };
     },

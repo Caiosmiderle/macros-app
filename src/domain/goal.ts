@@ -26,3 +26,15 @@ export const PACE_PRESETS: Record<Exclude<Goal, 'maintain'>, { label: string; pc
     { label: 'até 0,5%', pct: 0.5 },
   ],
 };
+
+export const PHASE_LABEL: Record<Goal, string> = { cut: 'Cut', maintain: 'Manutenção', bulk: 'Bulk' };
+
+/** Fase real, pelas calorias: dieta vs gasto estimado. Dentro de ±5% do gasto é manutenção. */
+export function phaseFromCalories(kcal: number, tdee: number): { phase: Goal; diff: number } {
+  const diff = kcal - tdee;
+  const phase: Goal = Math.abs(diff) <= tdee * 0.05 ? 'maintain' : diff < 0 ? 'cut' : 'bulk';
+  return { phase, diff };
+}
+
+/** Gordura a partir da qual ganhar massa tende a render bastante gordura junto (só informativo). */
+export const BULK_BF_NOTE_PCT = { M: 20, F: 30 } as const;

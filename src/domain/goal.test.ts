@@ -79,3 +79,13 @@ describe('tendência no ganho de massa', () => {
     expect(r.suggestKcalDelta!).toBeGreaterThan(0);
   });
 });
+
+describe('fase pelas calorias', () => {
+  it('abaixo do gasto = cut, perto = manutenção (±5%), acima = bulk', async () => {
+    const { phaseFromCalories } = await import('./goal');
+    expect(phaseFromCalories(1992, 2377).phase).toBe('cut');
+    expect(phaseFromCalories(2300, 2377).phase).toBe('maintain');
+    expect(phaseFromCalories(2700, 2377).phase).toBe('bulk');
+    expect(phaseFromCalories(1992, 2377).diff).toBe(-385);
+  });
+});

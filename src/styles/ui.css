@@ -388,6 +388,7 @@
   color: var(--c-snack-text);
   font-size: var(--fs-14);
   animation: slide-up var(--dur) var(--ease);
+  touch-action: none;
 }
 .snack__msg {
   flex: 1;
@@ -400,8 +401,20 @@
   font-weight: var(--fw-semibold);
   font-size: var(--fs-14);
 }
-.snack__action:active {
+.snack__action:active,
+.snack__close:active {
   background: var(--c-overlay);
+}
+.snack__close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-button);
+  color: var(--c-snack-text);
+  opacity: 0.75;
 }
 
 /* ---------- NavBar ---------- */

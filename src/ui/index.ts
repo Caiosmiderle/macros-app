@@ -16,7 +16,7 @@ export { HoldRow, HoldButton, useHold } from './hold';
 export { AnimatedNumber, useCountUp } from './AnimatedNumber';
 export { CopyButton } from './CopyButton';
 export { Collapsible } from './Collapsible';
-export { Checkbox, CheckRow } from './Checkbox';
+export { Checkbox } from './Checkbox';
 export { SwipeRow } from './SwipeRow';
 export { Sparkline } from './Sparkline';
 export { Switch } from './Switch';

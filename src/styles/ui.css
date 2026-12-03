@@ -1261,7 +1261,3 @@ select.input {
   background: var(--c-accent);
   border-color: var(--c-accent);
 }
-.check-row__text {
-  cursor: pointer;
-  min-width: 0;
-}

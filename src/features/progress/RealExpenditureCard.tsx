@@ -15,7 +15,7 @@ export function RealExpenditureCard({ profile, calc }: { profile: Profile; calc:
   const today = todayISO();
   const from = addDays(today, -20);
   const days = useDaily(from, today);
-  const weights = (useLiveQuery(() => db.weights.toArray(), []) ?? []).filter((w) => !w.atypical);
+  const weights = useLiveQuery(() => db.weights.toArray(), []) ?? [];
   const [open, setOpen] = useState(false);
   const snack = useSnackbar();
   if (!days) return null;

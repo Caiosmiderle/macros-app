@@ -30,7 +30,6 @@ export interface BodyCompPoint {
   date: ISODate;
   weightKg: number;
   bodyFatPct: number | null;
-  atypical?: boolean;
 }
 
 export interface BasalResult {
@@ -50,7 +49,7 @@ export interface BasalResult {
  */
 export function pickBasal(input: BodyInputs, bodyComps: BodyCompPoint[], today: ISODate): BasalResult {
   const usable = bodyComps
-    .filter((m) => !m.atypical && m.bodyFatPct != null && m.bodyFatPct > 0 && m.bodyFatPct < 70)
+    .filter((m) => m.bodyFatPct != null && m.bodyFatPct > 0 && m.bodyFatPct < 70)
     .map((m) => ({ m, age: daysBetween(m.date, today) }))
     .filter((x) => x.age >= 0)
     .sort((a, b) => a.age - b.age);

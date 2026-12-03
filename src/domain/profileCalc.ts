@@ -36,7 +36,7 @@ export interface ProfileCalc {
 /** Todo o cálculo do perfil, determinístico e sem efeitos colaterais. */
 export function computeProfile(input: {
   profile: Profile;
-  bodyComps: Pick<BodyComp, 'date' | 'weightKg' | 'bodyFatPct' | 'atypical'>[];
+  bodyComps: Pick<BodyComp, 'date' | 'weightKg' | 'bodyFatPct'>[];
   workouts: Pick<Workout, 'date' | 'durationMin' | 'kcalBand' | 'distanceKm'>[];
   today: ISODate;
 }): ProfileCalc {

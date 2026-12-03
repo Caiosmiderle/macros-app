@@ -33,8 +33,6 @@ export const WeightSchema = z.object({
   date: isoDate,
   weightKg: z.number().min(30).max(300),
   source: z.enum(['manual', 'scale']).optional(),
-  /** Pesagem fora do normal (ex.: intestino cheio, refeição recente): fica fora da tendência e do gasto real. */
-  atypical: z.boolean().optional(),
 });
 export type Weight = z.infer<typeof WeightSchema>;
 
@@ -50,8 +48,6 @@ export const BodyCompSchema = z.object({
   visceralIndex: optNum.optional(),
   device: z.string().max(80).nullable().optional(),
   note: z.string().max(300).nullable().optional(),
-  /** Medição fora do normal: não entra no cálculo do basal. */
-  atypical: z.boolean().optional(),
 });
 export type BodyComp = z.infer<typeof BodyCompSchema>;
 

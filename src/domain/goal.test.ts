@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Profile } from '../db/schemas';
 import { addDays } from './dates';
-import { pickBasal } from './energy';
 import { goalOf, signedPace } from './goal';
 import { assessPace } from './macros';
 import { computeProfile } from './profileCalc';
@@ -78,17 +77,5 @@ describe('tendência no ganho de massa', () => {
     const r = adv(-0.3);
     expect(r.level).toBe('losing');
     expect(r.suggestKcalDelta!).toBeGreaterThan(0);
-  });
-});
-
-describe('medição atípica', () => {
-  const input = { sex: 'M' as const, weightKg: 86, heightCm: 180, age: 30 };
-  it('é ignorada no basal: sem outra medição, cai no Mifflin; com uma normal anterior, usa a normal', () => {
-    const atyp = { date: '2026-12-02', weightKg: 86.65, bodyFatPct: 23.2, atypical: true };
-    expect(pickBasal(input, [atyp], today).method).toBe('mifflin-st-jeor');
-    const normal = { date: '2026-11-20', weightKg: 85, bodyFatPct: 23 };
-    const r = pickBasal(input, [atyp, normal], today);
-    expect(r.method).toBe('katch-mcardle');
-    expect(r.leanMassKg).toBeCloseTo(85 * 0.77, 6);
   });
 });

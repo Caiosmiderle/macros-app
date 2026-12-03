@@ -21,6 +21,8 @@ export function CalcCard({ profile: p, calc }: { profile: Profile; calc: Profile
     basal.method === 'katch-mcardle'
       ? `370 + 21,6 × ${fmt(basal.leanMassKg ?? 0, 1)} kg de massa magra`
       : `10 × ${fmt(p.weightKg, 1)} + 6,25 × ${fmt(p.heightCm)} − 5 × ${p.age} ${p.sex === 'M' ? '+ 5' : '− 161'}`;
+  const bulk = calc.goal === 'bulk';
+  const maintain = calc.goal === 'maintain';
   const carbFormula = `(${fmt(pace.target)} − 4 × ${fmt(macros.proteinG)} − 9 × ${fmt(macros.fatG)}) ÷ 4`;
 
   return (
@@ -46,11 +48,11 @@ export function CalcCard({ profile: p, calc }: { profile: Profile; calc: Profile
           />
           <Step label="4. Gasto total estimado" formula="rotina + treino" value={`${fmt(expenditure.total)} kcal`} />
           <Step
-            label="5. Déficit pelo ritmo"
-            formula={`${fmt(p.weightKg, 1)} kg × ${fmt(p.weeklyPacePct, 2)}% × 7700 ÷ 7 · ${fmt(pace.weeklyKg, 2)} kg/sem`}
+            label={maintain ? '5. Manutenção (sem déficit nem superávit)' : bulk ? '5. Superávit pelo ritmo' : '5. Déficit pelo ritmo'}
+            formula={maintain ? 'objetivo: manter o peso' : `${fmt(p.weightKg, 1)} kg × ${fmt(p.weeklyPacePct, 2)}% × 7700 ÷ 7 · ${fmt(Math.abs(pace.weeklyKg), 2)} kg/sem`}
             value={`${fmtSigned(-pace.deficit)} kcal`}
           />
-          <Step label="6. Meta de kcal do dia" formula="gasto total − déficit" value={`${fmt(pace.target)} kcal`} />
+          <Step label="6. Meta de kcal do dia" formula={bulk ? 'gasto total + superávit' : 'gasto total − déficit'} value={`${fmt(pace.target)} kcal`} />
           <Step label="7. Proteína" formula={`${fmt(p.proteinPerKg, 1)} g/kg × ${fmt(p.weightKg, 1)} kg`} value={`${fmt(macros.proteinG)} g`} />
           <Step label="8. Gordura (piso)" formula={`${fmt(p.fatFloorPerKg, 1)} g/kg × ${fmt(p.weightKg, 1)} kg`} value={`${fmt(macros.fatG)} g`} />
           <Step label="9. Carboidrato (o resto)" formula={carbFormula} value={`${fmt(macros.carbG)} g`} />
@@ -73,9 +75,9 @@ export function CalcCard({ profile: p, calc }: { profile: Profile; calc: Profile
 
         <div className="row">
           <Badge tone={calc.paceAssessment.level === 'moderate' || calc.paceAssessment.level === 'conservative' ? 'accent' : 'warn'}>
-            Ritmo {calc.paceAssessment.label.toLowerCase()}
+            {maintain ? 'Manutenção' : `Ritmo ${calc.paceAssessment.label.toLowerCase()}`}
           </Badge>
-          <span className="muted">≈ {fmt(pace.weeklyKg, 2)} kg por semana</span>
+          <span className="muted">{maintain ? 'peso estável' : `≈ ${fmt(Math.abs(pace.weeklyKg), 2)} kg ${bulk ? 'de ganho' : 'de perda'} por semana`}</span>
         </div>
 
         {calc.warnings.map((w) => (

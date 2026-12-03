@@ -14,7 +14,9 @@ export const ProfileSchema = z.object({
   baseFactor: z.number().min(1).max(2),
   trainingDiscount: z.number().min(0).max(1),
   trainingWindowDays: z.number().int().min(7).max(90),
-  /** Ritmo de perda em % do peso por semana. */
+  /** Objetivo; ausente em perfis antigos (= perder). */
+  goal: z.enum(['cut', 'maintain', 'bulk']).optional(),
+  /** Ritmo em % do peso por semana: perda (cut) ou ganho (bulk). */
   weeklyPacePct: z.number().min(0).max(2),
   proteinPerKg: z.number().min(0.5).max(4),
   fatFloorPerKg: z.number().min(0.3).max(2),
@@ -31,6 +33,8 @@ export const WeightSchema = z.object({
   date: isoDate,
   weightKg: z.number().min(30).max(300),
   source: z.enum(['manual', 'scale']).optional(),
+  /** Pesagem fora do normal (ex.: intestino cheio, refeição recente): fica fora da tendência e do gasto real. */
+  atypical: z.boolean().optional(),
 });
 export type Weight = z.infer<typeof WeightSchema>;
 
@@ -46,6 +50,8 @@ export const BodyCompSchema = z.object({
   visceralIndex: optNum.optional(),
   device: z.string().max(80).nullable().optional(),
   note: z.string().max(300).nullable().optional(),
+  /** Medição fora do normal: não entra no cálculo do basal. */
+  atypical: z.boolean().optional(),
 });
 export type BodyComp = z.infer<typeof BodyCompSchema>;
 

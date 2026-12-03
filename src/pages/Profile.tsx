@@ -5,6 +5,7 @@ import { db } from '../db/db';
 import { ProfileSchema, type Profile as ProfileT } from '../db/schemas';
 import { todayISO } from '../domain/dates';
 import { assessPace } from '../domain/macros';
+import { goalOf, GOAL_LABEL, PACE_PRESETS, type Goal } from '../domain/goal';
 import { fmt } from '../lib/format';
 import { useProfileData } from '../lib/useProfileData';
 import { Button, Card, CardTitle, Chip, NumberInput, Notice, PageHeader, Tabs, useSnackbar } from '../ui';
@@ -16,6 +17,7 @@ import { CalcCard, DietCompareCard, SummaryCard } from './profile/CalcCard';
 import { WorkoutsCard } from './profile/WorkoutsCard';
 
 interface Draft {
+  goal: Goal;
   sex: 'M' | 'F';
   age: number | null;
   heightCm: number | null;
@@ -30,6 +32,7 @@ interface Draft {
 }
 
 const EMPTY: Draft = {
+  goal: 'cut',
   sex: 'M',
   age: null,
   heightCm: null,
@@ -57,6 +60,7 @@ const MESSAGES: Record<string, string> = {
 
 function fromProfile(p: ProfileT): Draft {
   return {
+    goal: goalOf(p),
     sex: p.sex,
     age: p.age,
     heightCm: p.heightCm,
@@ -94,6 +98,7 @@ export function Profile() {
   async function save() {
     const candidate = {
       id: 'me' as const,
+      goal: draft.goal,
       sex: draft.sex,
       age: draft.age ?? NaN,
       heightCm: draft.heightCm ?? NaN,
@@ -126,8 +131,15 @@ export function Profile() {
   }
 
   const pace = draft.weeklyPacePct ?? 0;
-  const level = assessPace(pace).level;
+  const level = assessPace(pace, draft.goal).level;
   const weeklyKg = ((draft.weightKg ?? 0) * pace) / 100;
+  const bulk = draft.goal === 'bulk';
+  const presetIndex = pace <= 0 ? -1 : level === 'conservative' ? 0 : level === 'moderate' ? 1 : 2;
+
+  function setGoal(g: Goal) {
+    // Ao trocar de objetivo o ritmo de partida muda (0,6% de perda não faz sentido como ganho).
+    setDraft((d) => ({ ...d, goal: g, weeklyPacePct: g === 'bulk' ? 0.3 : g === 'cut' ? 0.6 : d.weeklyPacePct }));
+  }
 
   return (
     <>
@@ -175,27 +187,33 @@ export function Profile() {
 
       <Card>
         <div className="stack">
-          <CardTitle hint="Perda semanal em % do peso corporal. É uma faixa, não uma promessa.">Ritmo desejado</CardTitle>
-          <div className="chip-row">
-            <Chip selected={level === 'conservative' && pace > 0} onClick={() => set('weeklyPacePct', 0.4)}>
-              0,25–0,5%
-            </Chip>
-            <Chip selected={level === 'moderate'} onClick={() => set('weeklyPacePct', 0.6)}>
-              0,5–0,75% · indicado
-            </Chip>
-            <Chip selected={level === 'aggressive' || level === 'too-aggressive'} onClick={() => set('weeklyPacePct', 0.9)}>
-              até 1%
-            </Chip>
-          </div>
-          <NumberInput
-            label="Ritmo exato"
-            unit="% / sem"
-            value={draft.weeklyPacePct}
-            onChange={(v) => set('weeklyPacePct', v)}
-            error={errors.weeklyPacePct}
-            hint={weeklyKg > 0 ? `≈ ${fmt(weeklyKg, 2)} kg por semana com o peso informado.` : undefined}
+          <CardTitle hint={draft.goal === 'maintain' ? 'Meta de calorias igual ao gasto estimado.' : bulk ? 'Ganho semanal em % do peso corporal. É uma faixa, não uma promessa.' : 'Perda semanal em % do peso corporal. É uma faixa, não uma promessa.'}>Objetivo e ritmo</CardTitle>
+          <Tabs<Goal>
+            ariaLabel="Objetivo"
+            value={draft.goal}
+            onChange={setGoal}
+            options={(['cut', 'maintain', 'bulk'] as Goal[]).map((g) => ({ value: g, label: GOAL_LABEL[g] }))}
           />
-          {level === 'too-aggressive' && <Notice tone="warn">Acima de 1% por semana o risco de perder massa magra é alto.</Notice>}
+          {draft.goal !== 'maintain' && (
+            <>
+              <div className="chip-row">
+                {PACE_PRESETS[draft.goal].map((c, i) => (
+                  <Chip key={c.pct} selected={i === presetIndex} onClick={() => set('weeklyPacePct', c.pct)}>
+                    {c.label}
+                  </Chip>
+                ))}
+              </div>
+              <NumberInput
+                label="Ritmo exato"
+                unit="% / sem"
+                value={draft.weeklyPacePct}
+                onChange={(v) => set('weeklyPacePct', v)}
+                error={errors.weeklyPacePct}
+                hint={weeklyKg > 0 ? `≈ ${fmt(weeklyKg, 2)} kg ${bulk ? 'de ganho' : 'de perda'} por semana com o peso informado.` : undefined}
+              />
+              {level === 'too-aggressive' && <Notice tone="warn">{bulk ? 'Acima de 0,5% por semana a maior parte do ganho tende a ser gordura.' : 'Acima de 1% por semana o risco de perder massa magra é alto.'}</Notice>}
+            </>
+          )}
         </div>
       </Card>
 

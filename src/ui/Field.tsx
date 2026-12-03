@@ -116,11 +116,38 @@ export function Select({ label, hint, options, onChange, ...rest }: SelectProps)
   );
 }
 
+/**
+ * Data/hora com o texto desenhado pelo app (pt-BR, 24 h, centralizado) e o input nativo por cima, invisível:
+ * o toque abre o seletor do sistema, mas o formato não depende da região do aparelho (no iPhone em inglês
+ * aparecia "3 Dec 2026" e "07:00 AM", com o texto colado no topo do campo).
+ */
+function PickerInput({ id, type, value, onChange, invalid }: { id: string; type: 'date' | 'time'; value: string; onChange: (v: string) => void; invalid?: boolean }) {
+  const face = type === 'date' ? (value ? value.split('-').reverse().join('/') : 'Escolher data') : value || '--:--';
+  return (
+    <div className="picker">
+      <span className={`input picker__face ${invalid ? 'input--invalid' : ''}`} aria-hidden="true">
+        {face}
+      </span>
+      <input id={id} type={type} className="picker__native" value={value} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
 export function DateInput({ label, value, onChange, error }: { label: string; value: string; onChange: (v: string) => void; error?: string | null }) {
   const id = useId();
   return (
     <Field label={label} error={error} htmlFor={id}>
-      <input id={id} type="date" className={`input ${error ? 'input--invalid' : ''}`} value={value} onChange={(e) => onChange(e.target.value)} />
+      <PickerInput id={id} type="date" value={value} onChange={onChange} invalid={!!error} />
+    </Field>
+  );
+}
+
+export function TimeInput({ label, value, onChange, id: given }: { label: string; value: string; onChange: (v: string) => void; id?: string }) {
+  const auto = useId();
+  const id = given ?? auto;
+  return (
+    <Field label={label} htmlFor={id}>
+      <PickerInput id={id} type="time" value={value} onChange={onChange} />
     </Field>
   );
 }

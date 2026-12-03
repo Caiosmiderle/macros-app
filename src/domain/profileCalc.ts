@@ -1,5 +1,6 @@
 import type { BodyComp, Profile, Workout } from '../db/schemas';
 import type { ISODate } from './dates';
+import { goalOf, signedPace, type Goal } from './goal';
 import {
   avgDailyNetTraining,
   pickBasal,
@@ -20,6 +21,7 @@ import {
 } from './macros';
 
 export interface ProfileCalc {
+  goal: Goal;
   basal: BasalResult;
   training: TrainingAverage;
   expenditure: TotalExpenditure;
@@ -34,7 +36,7 @@ export interface ProfileCalc {
 /** Todo o cálculo do perfil, determinístico e sem efeitos colaterais. */
 export function computeProfile(input: {
   profile: Profile;
-  bodyComps: Pick<BodyComp, 'date' | 'weightKg' | 'bodyFatPct'>[];
+  bodyComps: Pick<BodyComp, 'date' | 'weightKg' | 'bodyFatPct' | 'atypical'>[];
   workouts: Pick<Workout, 'date' | 'durationMin' | 'kcalBand' | 'distanceKm'>[];
   today: ISODate;
 }): ProfileCalc {
@@ -56,8 +58,9 @@ export function computeProfile(input: {
     avgNetTrainingPerDay: training.avgPerDay,
     trainingDiscount: p.trainingDiscount,
   });
-  const pace = calorieTarget({ tdee: expenditure.total, weightKg: p.weightKg, weeklyPacePct: p.weeklyPacePct });
-  const paceAssessment = assessPace(p.weeklyPacePct);
+  const goal = goalOf(p);
+  const pace = calorieTarget({ tdee: expenditure.total, weightKg: p.weightKg, weeklyPacePct: signedPace(goal, p.weeklyPacePct) });
+  const paceAssessment = assessPace(p.weeklyPacePct, goal);
   const macros = macroTargets({
     kcal: pace.target,
     weightKg: p.weightKg,
@@ -72,16 +75,24 @@ export function computeProfile(input: {
   const warnings: string[] = [];
   if (basal.warning) warnings.push(basal.warning);
   if (training.warning) warnings.push(training.warning);
-  if (paceAssessment.level === 'too-aggressive') {
-    warnings.push('Ritmo acima de 1% do peso por semana: risco alto de perder massa magra. Considere reduzir.');
-  } else if (paceAssessment.level === 'aggressive') {
-    warnings.push('Ritmo agressivo (acima de 0,75% por semana): só vale por períodos curtos e com treino de força.');
+  if (goal === 'cut') {
+    if (paceAssessment.level === 'too-aggressive') {
+      warnings.push('Ritmo acima de 1% do peso por semana: risco alto de perder massa magra. Considere reduzir.');
+    } else if (paceAssessment.level === 'aggressive') {
+      warnings.push('Ritmo agressivo (acima de 0,75% por semana): só vale por períodos curtos e com treino de força.');
+    }
+  } else if (goal === 'bulk') {
+    if (paceAssessment.level === 'too-aggressive') {
+      warnings.push('Ganho acima de 0,5% do peso por semana: a maior parte vira gordura. Considere reduzir o superávit.');
+    } else if (paceAssessment.level === 'aggressive') {
+      warnings.push('Ganho no limite (0,4 a 0,5% por semana): costuma render mais gordura que músculo. Vale só com treino de força progressivo.');
+    }
   }
-  if (pace.target < basal.bmr) {
+  if (goal !== 'bulk' && pace.target < basal.bmr) {
     warnings.push('A meta calórica ficou abaixo do seu basal. Revise o ritmo ou o fator base.');
   }
   if (macros.overBudget) {
     warnings.push('Proteína e gordura mínimas já passam da meta calórica: o carboidrato ficou zerado.');
   }
-  return { basal, training, expenditure, pace, paceAssessment, macros, diet, warnings };
+  return { goal, basal, training, expenditure, pace, paceAssessment, macros, diet, warnings };
 }

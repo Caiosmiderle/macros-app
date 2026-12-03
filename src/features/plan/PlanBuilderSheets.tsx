@@ -5,7 +5,7 @@ import type { Plan } from '../../db/schemas';
 import { fmt, fmtSigned } from '../../lib/format';
 import { addOption, fitToKcal, removeMeal, removeOption, renameOption, updateMeal } from '../../plan/ops';
 import { dayTotalFor } from '../../plan/totals';
-import { BottomSheet, Button, Field, Notice, TextInput, useSnackbar } from '../../ui';
+import { BottomSheet, Button, Notice, TextInput, TimeInput, useSnackbar } from '../../ui';
 
 interface MealEditProps {
   plan: Plan;
@@ -90,9 +90,7 @@ export function MealEditSheet({ plan, at, onClose, onOptionCreated }: MealEditPr
     >
       <div className="stack">
         <TextInput label="Nome da refeição" value={name} onChange={setName} autoCapitalize="sentences" />
-        <Field label="Horário" htmlFor="meal-time">
-          <input id="meal-time" type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} />
-        </Field>
+        <TimeInput label="Horário" value={time} onChange={setTime} />
         <TextInput label="Nota (orientação da nutricionista, opcional)" value={note} onChange={setNote} />
 
         <p className="field__label">Opção selecionada</p>

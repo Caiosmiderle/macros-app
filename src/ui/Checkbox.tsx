@@ -22,3 +22,15 @@ export function Checkbox({ checked, onChange, label, children }: Props) {
     </label>
   );
 }
+
+/** Caixa de seleção com texto ao lado; tocar no texto também marca (o input continua sendo o controle acessível). */
+export function CheckRow({ checked, onChange, label, children }: Props) {
+  return (
+    <div className="row">
+      <Checkbox checked={checked} onChange={onChange} label={label} />
+      <div className="grow check-row__text" onClick={() => onChange(!checked)}>
+        {children}
+      </div>
+    </div>
+  );
+}

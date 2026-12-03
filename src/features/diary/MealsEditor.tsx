@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { MealSchema, type Meal } from '../../db/schemas';
 import { setSetting, sortMeals } from '../../db/settings';
-import { Button, Card, CardTitle, Field, Notice, TextInput, useSnackbar } from '../../ui';
+import { Button, Card, CardTitle, Notice, TextInput, TimeInput, useSnackbar } from '../../ui';
 import { useMeals } from './useDiary';
 
 /** Refeições do diário: nome e horário, configuráveis. */
@@ -42,9 +42,7 @@ export function MealsEditor() {
               <TextInput label="Nome" value={m.name} onChange={(v) => patch(m.id, { name: v })} />
             </div>
             <div className="meal-time">
-              <Field label="Horário" htmlFor={`t-${m.id}`}>
-                <input id={`t-${m.id}`} type="time" className="input" value={m.time} onChange={(e) => patch(m.id, { time: e.target.value })} />
-              </Field>
+              <TimeInput label="Horário" id={`t-${m.id}`} value={m.time} onChange={(v) => patch(m.id, { time: v })} />
             </div>
             <div className="spacer-top-label">
               <Button

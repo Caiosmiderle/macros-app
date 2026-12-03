@@ -1,11 +1,12 @@
 import { KCAL_PER_KG } from './energy';
+import type { Goal } from './goal';
 
 export interface PaceResult {
-  /** kcal/dia de déficit (positivo = déficit). */
+  /** kcal/dia de déficit (positivo = déficit; negativo = superávit no ganho de massa). */
   deficit: number;
-  /** meta de kcal/dia = gasto − déficit. */
+  /** meta de kcal/dia = gasto − déficit (= gasto + superávit no ganho). */
   target: number;
-  /** perda semanal esperada em kg. */
+  /** perda semanal esperada em kg (negativa = ganho). */
   weeklyKg: number;
 }
 
@@ -66,7 +67,18 @@ export const PACE_BANDS = {
   aggressive: { min: 0.75, max: 1 },
 } as const;
 
-export function assessPace(weeklyPacePct: number): PaceAssessment {
+/** Ganho: acima de ~0,5% do peso por semana a maior parte vira gordura. */
+export const BULK_BANDS = { lean: 0.25, moderate: 0.4, aggressive: 0.5 } as const;
+
+export function assessPace(weeklyPacePct: number, goal: Goal = 'cut'): PaceAssessment {
+  if (goal === 'maintain') return { level: 'conservative', label: 'Manutenção' };
+  if (goal === 'bulk') {
+    if (weeklyPacePct <= 0) return { level: 'conservative', label: 'Sem ganho planejado' };
+    if (weeklyPacePct <= BULK_BANDS.lean) return { level: 'conservative', label: 'Conservador (lean bulk)' };
+    if (weeklyPacePct <= BULK_BANDS.moderate) return { level: 'moderate', label: 'Moderado' };
+    if (weeklyPacePct <= BULK_BANDS.aggressive) return { level: 'aggressive', label: 'Agressivo' };
+    return { level: 'too-aggressive', label: 'Agressivo demais' };
+  }
   if (weeklyPacePct <= 0) return { level: 'conservative', label: 'Sem perda planejada' };
   if (weeklyPacePct <= PACE_BANDS.conservative.max) return { level: 'conservative', label: 'Conservador' };
   if (weeklyPacePct <= PACE_BANDS.moderate.max) return { level: 'moderate', label: 'Moderado' };

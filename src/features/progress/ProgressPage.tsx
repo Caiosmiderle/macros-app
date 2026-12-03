@@ -9,6 +9,7 @@ import { trendAdvice } from '../../domain/trendAdvice';
 import { BODY_COMP_MAX_AGE_DAYS } from '../../domain/energy';
 import { fmt, fmtTrim, formatDateShort } from '../../lib/format';
 import { useProfileData } from '../../lib/useProfileData';
+import { goalOf, signedPace } from '../../domain/goal';
 import { adherenceLevel, macroShare, type HeatCell } from '../../domain/consistency';
 import { Badge, Button, Card, CardTitle, Chip, Donut, EmptyState, HeatCalendar, Notice, PageHeader, Tabs } from '../../ui';
 import { BarChart } from './BarChart';
@@ -28,18 +29,21 @@ export function ProgressPage() {
   const navigate = useNavigate();
   const today = todayISO();
   const { profile, calc, bodyComps } = useProfileData();
-  const weights = useLiveQuery(() => db.weights.orderBy('date').toArray(), []) ?? [];
+  const allWeights = useLiveQuery(() => db.weights.orderBy('date').toArray(), []) ?? [];
+  const weights = useMemo(() => allWeights.filter((w) => !w.atypical), [allWeights]);
+  const atypical = allWeights.filter((w) => w.atypical);
 
-  const first = weights[0]?.date ?? today;
+  const first = allWeights[0]?.date ?? today;
   const from = range >= 3650 ? first : addDays(today, -range);
   const inRange = weights.filter((w) => w.date >= from);
+  const atypicalInRange = atypical.filter((w) => w.date >= from);
   const ma = useMemo(() => movingAverage(weights, 7), [weights]);
   const old = bodyComps.filter((b) => daysBetween(b.date, today) >= BODY_COMP_MAX_AGE_DAYS && b.date >= from);
   const daily = useDaily(addDays(today, -(span - 1)), today);
   const heat = useDaily(addDays(today, -34), today); // 5 semanas
 
-  const advice = profile ? trendAdvice({ weights, weeklyPacePct: profile.weeklyPacePct, weightKg: profile.weightKg, today }) : null;
-  const last = weights[weights.length - 1];
+  const advice = profile ? trendAdvice({ weights, weeklyPacePct: signedPace(goalOf(profile), profile.weeklyPacePct), weightKg: profile.weightKg, today }) : null;
+  const last = allWeights[allWeights.length - 1];
 
   return (
     <>
@@ -66,6 +70,7 @@ export function ProgressPage() {
                 </div>
                 <div className="align-right">
                   <p className="muted">{last ? formatDateShort(last.date) : ''}</p>
+                  {last?.atypical && <Badge tone="warn">atípica · fora da tendência</Badge>}
                 </div>
               </div>
               <div className="chip-row">
@@ -87,6 +92,7 @@ export function ProgressPage() {
                   series={[
                     { name: 'Peso do dia', tone: 'text', kind: 'dots', points: inRange.map((w) => ({ date: w.date, value: w.weightKg })) },
                     { name: 'Média de 7 dias', tone: 'accent', kind: 'line', points: ma.filter((m) => m.date >= from).map((m) => ({ date: m.date, value: m.avg })) },
+                    ...(atypicalInRange.length ? [{ name: 'Pesagem atípica (fora da tendência)', tone: 'muted' as const, kind: 'hollow' as const, points: atypicalInRange.map((w) => ({ date: w.date, value: w.weightKg })) }] : []),
                     ...(old.length ? [{ name: 'Bioimpedância antiga (desatualizado)', tone: 'muted' as const, kind: 'hollow' as const, points: old.map((b) => ({ date: b.date, value: b.weightKg })) }] : []),
                   ]}
                 />
@@ -100,7 +106,7 @@ export function ProgressPage() {
                 <div className="row row--spread">
                   <CardTitle>Tendência</CardTitle>
                   <Badge tone={advice.level === 'on-track' || advice.level === 'maintaining' ? 'accent' : advice.level === 'insufficient' ? 'neutral' : 'warn'}>
-                    {{ insufficient: 'sem dados', 'on-track': 'no alvo', slow: 'devagar', fast: 'rápido', gaining: 'subindo', maintaining: 'estável' }[advice.level]}
+                    {{ insufficient: 'sem dados', 'on-track': 'no alvo', slow: 'devagar', fast: 'rápido', gaining: 'subindo', maintaining: 'estável', losing: 'caindo' }[advice.level]}
                   </Badge>
                 </div>
                 {advice.trendKgPerWeek != null && (
@@ -132,7 +138,7 @@ export function ProgressPage() {
                         <p className="strong num">{fmtTrim(b.weightKg, 1)} kg{b.bodyFatPct != null ? ` · ${fmtTrim(b.bodyFatPct, 1)}% gordura` : ''}</p>
                         <p className="muted num">{formatDateShort(b.date)}{b.device ? ` · ${b.device}` : ''}</p>
                       </div>
-                      <Badge tone={stale ? 'warn' : 'accent'}>{stale ? 'desatualizado' : 'recente'}</Badge>
+                      {b.atypical ? <Badge tone="warn">atípica</Badge> : <Badge tone={stale ? 'warn' : 'accent'}>{stale ? 'desatualizado' : 'recente'}</Badge>}
                     </div>
                   );
                 })}

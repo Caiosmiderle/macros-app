@@ -199,11 +199,11 @@
   stroke: var(--c-track);
 }
 .ring__value {
-  stroke: var(--ring-color, var(--c-kcal));
+  stroke: var(--ring-color, var(--c-error));
   transition: stroke-dasharray var(--dur) var(--ease);
 }
 .ring--over .ring__value {
-  stroke: var(--c-warn);
+  stroke: #7a1a10;
 }
 .ring__center {
   position: absolute;

@@ -1,6 +1,7 @@
 import { setDayItems } from '../../db/planRepo';
 import type { DayItem, PlanMeal, PlanRule } from '../../db/schemas';
 import { fmt, fmtSigned } from '../../lib/format';
+import { unscaleDayItems } from '../../plan/redistribute';
 import { applyRule } from '../../plan/rules';
 import { itemsTotals } from '../../plan/totals';
 import { BottomSheet, Notice, useSnackbar } from '../../ui';
@@ -10,6 +11,9 @@ interface Props {
   meal: PlanMeal;
   optionId: string;
   items: DayItem[];
+  /** Itens na base do plano e o fator de redistribuição do dia (o que se vê = base × fator). */
+  baseItems?: DayItem[];
+  factor?: number;
   /** Itens do dia antes da regra (null = os do plano), para o "Desfazer". */
   previous: DayItem[] | null;
   rule: PlanRule | null;
@@ -17,7 +21,7 @@ interface Props {
 }
 
 /** Regra da nutricionista aplicável com 1 toque (vale só para o dia). */
-export function RuleSheet({ date, meal, optionId, items, previous, rule, onClose }: Props) {
+export function RuleSheet({ date, meal, optionId, items, baseItems = items, factor = 1, previous, rule, onClose }: Props) {
   const snack = useSnackbar();
   if (!rule) return null;
   const before = itemsTotals(items).kcal;
@@ -37,7 +41,7 @@ export function RuleSheet({ date, meal, optionId, items, previous, rule, onClose
                 key={c.label}
                 className="list-btn"
                 onClick={async () => {
-                  await setDayItems(date, meal, optionId, applyRule(items, rule, idx));
+                  await setDayItems(date, meal, optionId, unscaleDayItems(applyRule(items, rule, idx), baseItems, factor));
                   onClose();
                   snack.show({ message: `Regra aplicada hoje: ${c.label}`, actionLabel: 'Desfazer', onAction: () => void setDayItems(date, meal, optionId, previous) });
                 }}

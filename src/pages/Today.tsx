@@ -9,7 +9,7 @@ import { fiberTarget, waterTarget } from '../domain/targets';
 import { formatDateLong, fmt } from '../lib/format';
 import { useProfileData } from '../lib/useProfileData';
 import { AnimatedNumber, Bar, Button, Card, Chip, EmptyState, Notice, Ring, Tabs, useSnackbar } from '../ui';
-import { resolveDayMeal, useActivePlan, useDayMeals } from '../db/planRepo';
+import { dayRedistribution, resolveDayMeal, useActivePlan, useDayMeals } from '../db/planRepo';
 import { itemsTotals } from '../plan/totals';
 import { PlannedMealCard } from '../features/plan/PlannedMealCard';
 import { AddFoodSheet } from '../features/diary/AddFoodSheet';
@@ -46,7 +46,15 @@ export function Today() {
   const left = target ? remaining(target, eaten) : null;
   const known = new Set(meals.map((m) => m.id));
   const orphans = entries.filter((e) => !known.has(e.mealId));
-  const plannedKcal = plan ? plan.meals.reduce((s, pm) => s + itemsTotals(resolveDayMeal(pm, dayMeals.get(pm.id)).items).kcal, 0) : 0;
+  const redist = plan ? dayRedistribution(plan, dayMeals, eaten.kcal) : null;
+  const plannedKcal =
+    plan && redist
+      ? plan.meals.reduce((s, pm) => {
+          const r = resolveDayMeal(pm, dayMeals.get(pm.id), redist.factor);
+          return r.skipped ? s : s + itemsTotals(r.items).kcal;
+        }, 0)
+      : 0;
+  const pct = redist ? Math.round((redist.factor - 1) * 100) : 0;
 
   return (
     <>
@@ -137,11 +145,22 @@ export function Today() {
             </Card>
           )}
 
+          {plan && redist && redist.pendingMeals > 0 && pct !== 0 && (
+            <Notice tone="info">
+              Redistribuição do dia: as refeições que faltam estão {pct > 0 ? '+' : '−'}
+              {Math.abs(pct)}% nas quantidades para fechar as {fmt(redist.budget)} kcal da dieta (já registrado: {fmt(redist.consumed)} kcal
+              {redist.skippedMeals > 0 ? `, ${redist.skippedMeals} ${redist.skippedMeals === 1 ? 'refeição pulada' : 'refeições puladas'}` : ''}).
+              {Math.abs(redist.leftover) >= 50
+                ? ` ${redist.leftover > 0 ? 'Sobram' : 'Passam'} ${fmt(Math.abs(redist.leftover))} kcal que não dá para encaixar sem exagerar nas porções.`
+                : ''}
+            </Notice>
+          )}
+
           {meals.map((m) => {
             const pm = plan?.meals.find((x) => x.id === m.id);
             const list = entries.filter((e) => e.mealId === m.id);
             return pm ? (
-              <PlannedMealCard key={m.id} plan={plan!} meal={pm} date={day} dm={dayMeals.get(m.id)} entries={list} onAdd={() => setAddTo(m)} onEditEntry={setEditing} />
+              <PlannedMealCard key={m.id} plan={plan!} meal={pm} date={day} dm={dayMeals.get(m.id)} entries={list} redist={redist!} onAdd={() => setAddTo(m)} onEditEntry={setEditing} />
             ) : (
               <MealCard key={m.id} title={m.name} time={m.time} entries={list} onAdd={() => setAddTo(m)} onEdit={setEditing} onDelete={deleteEntry} />
             );

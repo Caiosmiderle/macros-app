@@ -242,6 +242,10 @@ export const DayMealSchema = z.object({
   entryIds: z.array(z.number().int()),
   /** Marmita do estoque consumida por este "Comi" (para devolver ao desfazer). */
   marmitaId: z.number().int().nullable().optional(),
+  /** Refeição pulada no dia (sem motivo): as kcal dela são redistribuídas nas que faltam. */
+  skipped: z.boolean().optional(),
+  /** Fator de redistribuição aplicado às quantidades quando o "Comi" foi lançado. */
+  scale: z.number().positive().optional(),
 });
 export type DayMeal = z.infer<typeof DayMealSchema>;
 

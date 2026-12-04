@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ArrowLeftRight, Check, Plus } from 'lucide-react';
-import { eatMeal, resolveDayMeal, setDayItems, setDayOption, uneatMeal, updatePlan } from '../../db/planRepo';
+import { ArrowLeftRight, Check, Plus, SkipForward, Undo2 } from 'lucide-react';
+import { eatMeal, resolveDayMeal, setDayItems, setDayOption, skipMeal, uneatMeal, unskipMeal, updatePlan } from '../../db/planRepo';
+import type { Redistribution } from '../../plan/redistribute';
 import type { DayItem, DayMeal, DiaryEntry, Plan, PlanMeal } from '../../db/schemas';
 import { replaceInDayItems, replaceInPlan } from '../../plan/swapApply';
 import { useMarmitas } from '../../db/prepRepo';
@@ -23,13 +24,15 @@ interface Props {
   dm: DayMeal | undefined;
   /** Registros do diário nesta refeição e dia. */
   entries: DiaryEntry[];
+  /** Redistribuição do dia (fator das refeições que faltam). */
+  redist: Redistribution;
   onAdd: () => void;
   onEditEntry: (e: DiaryEntry) => void;
 }
 
 /** Refeição do plano no Hoje: opção do dia em 1 toque, itens, "Comi" e planejado × registrado sempre visíveis. */
-export function PlannedMealCard({ plan, meal, date, dm, entries, onAdd, onEditEntry }: Props) {
-  const r = resolveDayMeal(meal, dm);
+export function PlannedMealCard({ plan, meal, date, dm, entries, redist, onAdd, onEditEntry }: Props) {
+  const r = resolveDayMeal(meal, dm, redist.factor);
   const snack = useSnackbar();
   const [editItem, setEditItem] = useState<string | null>(null);
   const [rule, setRule] = useState<string | null>(null);
@@ -37,19 +40,21 @@ export function PlannedMealCard({ plan, meal, date, dm, entries, onAdd, onEditEn
   const stock = useMarmitas();
   const eligible = useSetting('marmitaSlots');
 
-  const planned = itemsTotals(r.items);
+  const planned = itemsTotals(r.skipped ? [] : r.items);
   const logged = dayTotals(entries);
   const extras = entries.filter((e) => e.source !== 'plan');
   const applicable = meal.rules.filter((x) => x.removeItemIds.some((id) => r.items.some((i) => i.itemId === id)));
   const delta = logged.kcal - planned.kcal;
 
-  async function swap(swapped: DayItem, scope: SwapScope) {
+  async function swap(shown: DayItem, scope: SwapScope) {
     if (!swapItem) return;
+    // A tela mostra base × fator do dia; grava-se sempre na base.
+    const swapped: DayItem = r.factor === 1 || shown.grams == null ? shown : { ...shown, grams: shown.grams / r.factor };
     const id = swapItem.itemId;
     const prevItems = dm?.items ?? null;
     const was = swapItem.name;
     if (scope === 'day') {
-      await setDayItems(date, meal, r.optionId, replaceInDayItems(r.items, id, swapped));
+      await setDayItems(date, meal, r.optionId, replaceInDayItems(r.baseItems, id, swapped));
     } else {
       await updatePlan(replaceInPlan(plan, meal.id, r.optionId, id, swapped));
       if (dm?.items) await setDayItems(date, meal, r.optionId, replaceInDayItems(dm.items, id, swapped));
@@ -70,8 +75,17 @@ export function PlannedMealCard({ plan, meal, date, dm, entries, onAdd, onEditEn
       await uneatMeal(date, meal);
       return;
     }
-    await eatMeal(date, meal);
+    await eatMeal(date, meal, redist.factor);
     snack.show({ message: `${meal.name} registrada.`, actionLabel: 'Desfazer', onAction: () => void uneatMeal(date, meal) });
+  }
+
+  async function skip() {
+    await skipMeal(date, meal);
+    snack.show({
+      message: redist.pendingMeals > 1 ? `${meal.name} pulada. As kcal dela foram para as próximas refeições.` : `${meal.name} pulada.`,
+      actionLabel: 'Desfazer',
+      onAction: () => void unskipMeal(date, meal),
+    });
   }
 
   return (
@@ -87,11 +101,11 @@ export function PlannedMealCard({ plan, meal, date, dm, entries, onAdd, onEditEn
               {fmt(planned.kcal)}
               <span className="muted"> kcal</span>
             </p>
-            <p className="muted">planejado</p>
+            <p className="muted">{r.skipped ? 'pulada' : r.factor !== 1 ? 'redistribuído' : 'planejado'}</p>
           </div>
         </div>
 
-        {meal.options.length > 1 && (
+        {meal.options.length > 1 && !r.skipped && (
           <div className="chip-row" role="group" aria-label={`Opção de ${meal.name}`}>
             {meal.options.map((o) => (
               <Chip key={o.id} selected={o.id === r.optionId} disabled={r.eaten} onClick={() => void setDayOption(date, meal, o.id)}>
@@ -101,6 +115,13 @@ export function PlannedMealCard({ plan, meal, date, dm, entries, onAdd, onEditEn
           </div>
         )}
 
+        {r.skipped && (
+          <Notice tone="info">
+            Refeição pulada. {redist.pendingMeals > 0 ? 'As kcal dela foram redistribuídas nas refeições que faltam.' : 'Não há outra refeição pendente para receber as kcal.'}
+          </Notice>
+        )}
+
+        {!r.skipped && (
         <div>
           {r.items.map((it) => {
             const m = itemMacros(it);
@@ -124,10 +145,12 @@ export function PlannedMealCard({ plan, meal, date, dm, entries, onAdd, onEditEn
             );
           })}
         </div>
+        )}
 
-        {r.adjusted && !r.eaten && <Badge tone="accent">ajustado para hoje</Badge>}
+        {r.adjusted && !r.eaten && !r.skipped && <Badge tone="accent">ajustado para hoje</Badge>}
 
         {!r.eaten &&
+          !r.skipped &&
           eligible.some((e) => e.mealId === meal.id && e.optionId === r.optionId) &&
           (() => {
             const unit = fifoPick(stock, { mealId: meal.id, optionId: r.optionId }, todayISO());
@@ -141,6 +164,7 @@ export function PlannedMealCard({ plan, meal, date, dm, entries, onAdd, onEditEn
           })()}
 
         {!r.eaten &&
+          !r.skipped &&
           applicable.map((x) => (
             <Button key={x.id} block onClick={() => setRule(x.id)}>
               Regra: {x.text.length > 46 ? `${x.text.slice(0, 44)}…` : x.text}
@@ -158,9 +182,22 @@ export function PlannedMealCard({ plan, meal, date, dm, entries, onAdd, onEditEn
         </p>
         {planned.missing.length > 0 && <Notice tone="warn">Algum item sem dado de {planned.missing.join(', ')}: o planejado pode estar abaixo do real.</Notice>}
 
-        <Button variant={r.eaten ? 'primary' : 'secondary'} size="lg" block icon={r.eaten ? Check : undefined} aria-pressed={r.eaten} onClick={() => void toggleEaten()}>
-          {r.eaten ? 'Comi · toque para desfazer' : 'Comi'}
-        </Button>
+        {r.skipped ? (
+          <Button block icon={Undo2} onClick={() => void unskipMeal(date, meal)}>
+            Desfazer pulo
+          </Button>
+        ) : (
+          <>
+            <Button variant={r.eaten ? 'primary' : 'secondary'} size="lg" block icon={r.eaten ? Check : undefined} aria-pressed={r.eaten} onClick={() => void toggleEaten()}>
+              {r.eaten ? 'Comi · toque para desfazer' : 'Comi'}
+            </Button>
+            {!r.eaten && (
+              <Button variant="ghost" block icon={SkipForward} onClick={() => void skip()}>
+                Pular refeição
+              </Button>
+            )}
+          </>
+        )}
 
         {extras.length > 0 && (
           <div>
@@ -183,12 +220,14 @@ export function PlannedMealCard({ plan, meal, date, dm, entries, onAdd, onEditEn
       </div>
 
       <SubstituteSheet item={swapItem} defaultScope="day" allowDay allowAlways={!swapItem?.extra} onSwap={(s, scope) => swap(s as DayItem, scope)} onClose={() => setSwapItem(null)} />
-      <DayItemSheet date={date} meal={meal} optionId={r.optionId} items={r.items} adjusted={r.adjusted} itemId={editItem} onClose={() => setEditItem(null)} />
+      <DayItemSheet date={date} meal={meal} optionId={r.optionId} items={r.items} baseItems={r.baseItems} factor={r.factor} adjusted={r.adjusted} itemId={editItem} onClose={() => setEditItem(null)} />
       <RuleSheet
         date={date}
         meal={meal}
         optionId={r.optionId}
         items={r.items}
+        baseItems={r.baseItems}
+        factor={r.factor}
         previous={dm?.items ?? null}
         rule={meal.rules.find((x) => x.id === rule) ?? null}
         onClose={() => setRule(null)}

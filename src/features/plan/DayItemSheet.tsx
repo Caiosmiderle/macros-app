@@ -4,6 +4,7 @@ import type { DayItem, PlanMeal } from '../../db/schemas';
 import type { FoodRef } from '../../data/foods';
 import { NULL_PER100G } from '../../plan/totals';
 import { BottomSheet, Button } from '../../ui';
+import { unscaleDayItems } from '../../plan/redistribute';
 import { PortionForm, type PortionState } from '../diary/PortionForm';
 
 interface Props {
@@ -11,13 +12,16 @@ interface Props {
   meal: PlanMeal;
   optionId: string;
   items: DayItem[];
+  /** Itens na base do plano e o fator de redistribuição do dia (o que se vê = base × fator). */
+  baseItems?: DayItem[];
+  factor?: number;
   adjusted: boolean;
   itemId: string | null;
   onClose: () => void;
 }
 
 /** Ajusta a quantidade de um item só neste dia (o plano não muda). */
-export function DayItemSheet({ date, meal, optionId, items, adjusted, itemId, onClose }: Props) {
+export function DayItemSheet({ date, meal, optionId, items, baseItems = items, factor = 1, adjusted, itemId, onClose }: Props) {
   const item = items.find((i) => i.itemId === itemId);
   const [portion, setPortion] = useState<PortionState>({ grams: item?.grams ?? null, measureIdx: null, qty: 1 });
   useEffect(() => setPortion({ grams: item?.grams ?? null, measureIdx: null, qty: 1 }), [item?.itemId, item?.grams]);
@@ -48,7 +52,8 @@ export function DayItemSheet({ date, meal, optionId, items, adjusted, itemId, on
             variant="primary"
             disabled={!portion.grams || portion.grams <= 0}
             onClick={async () => {
-              await setDayItems(date, meal, optionId, items.map((i) => (i.itemId === item.itemId ? { ...i, grams: portion.grams as number, qty: null } : i)));
+              const shown = items.map((i) => (i.itemId === item.itemId ? { ...i, grams: portion.grams as number, qty: null } : i));
+              await setDayItems(date, meal, optionId, unscaleDayItems(shown, baseItems, factor));
               onClose();
             }}
           >

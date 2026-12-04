@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db';
-import { eatMeal, getActivePlan, resolveDayMeal, savePlan, setDayItems, setDayOption, uneatMeal, updatePlan } from './planRepo';
+import { dayRedistribution, eatMeal, getActivePlan, resolveDayMeal, savePlan, setDayItems, setDayOption, skipMeal, uneatMeal, unskipMeal, updatePlan } from './planRepo';
 import type { Plan } from './schemas';
 import { buildBackup, parseBackup, restoreBackup } from './backup';
 import { getSetting } from './settings';
@@ -152,5 +152,62 @@ describe('texto do plano (Copiar)', () => {
     expect(t).toContain('Item a: 100 g');
     expect(t).toContain('Item alface: à vontade');
     expect(t).toMatch(/Total do dia \(combinação padrão\): 450 kcal/);
+  });
+});
+
+
+describe('pular refeição e redistribuir', () => {
+  const D = '2026-12-02';
+  const dayMap = async () => new Map((await db.dayMeals.where('date').equals(D).toArray()).map((r) => [r.mealId, r]));
+  const consumed = async () => (await db.diary.where('date').equals(D).toArray()).reduce((s, e) => s + (e.per100g.k ?? 0) * e.grams / 100, 0);
+
+  it('pular marca a refeição, não lança nada no diário e passa as kcal para as que faltam', async () => {
+    await skipMeal(D, plan.meals[0]);
+    expect(await db.diary.count()).toBe(0);
+    const dm = await dayMap();
+    expect(resolveDayMeal(plan.meals[0], dm.get('cafe')).skipped).toBe(true);
+    const red = dayRedistribution(plan, dm, await consumed());
+    // dieta 450 (250 + 200); só o almoço pendente (200) -> fator 1,5 (limite) e sobram 150
+    expect(red.pendingMeals).toBe(1);
+    expect(red.factor).toBe(1.5);
+    expect(red.leftover).toBeCloseTo(450 - 300, 6);
+  });
+  it('desfazer o pulo volta tudo ao plano', async () => {
+    await skipMeal(D, plan.meals[0]);
+    await unskipMeal(D, plan.meals[0]);
+    const dm = await dayMap();
+    expect(resolveDayMeal(plan.meals[0], dm.get('cafe')).skipped).toBe(false);
+    expect(dayRedistribution(plan, dm, 0).factor).toBe(1);
+  });
+  it('comer com o fator do dia lança as quantidades escaladas e guarda o fator; desfazer remove', async () => {
+    await eatMeal(D, plan.meals[1], 1.2);
+    const rows = await db.diary.where('date').equals(D).toArray();
+    expect(rows.find((e) => e.planItemId === 'd')!.grams).toBe(240); // 200 g × 1,2
+    const dm = await dayMap();
+    expect(dm.get('alm')!.scale).toBe(1.2);
+    // a tela da refeição já comida segue mostrando o que foi lançado, mesmo com outro fator vivo
+    expect(resolveDayMeal(plan.meals[1], dm.get('alm'), 1).items.find((i) => i.itemId === 'd')!.grams).toBe(240);
+    await uneatMeal(D, plan.meals[1]);
+    expect((await dayMap()).get('alm')!.scale).toBeUndefined();
+    expect(await db.diary.count()).toBe(0);
+  });
+  it('não dá para pular uma refeição já comida', async () => {
+    await eatMeal(D, plan.meals[0]);
+    await skipMeal(D, plan.meals[0]);
+    expect(resolveDayMeal(plan.meals[0], (await dayMap()).get('cafe')).skipped).toBe(false);
+  });
+  it('extra fora do plano reduz as refeições que faltam', async () => {
+    await eatMeal(D, plan.meals[0]); // 250 kcal
+    await db.diary.add({ date: D, mealId: 'cafe', key: 'x', name: 'Cerveja', grams: 350, qtyText: null, per100g: f(43, 0.5, 0, 3.6), source: 'manual', createdAt: '2026-12-02T10:00:00Z' } as never);
+    const red = dayRedistribution(plan, await dayMap(), await consumed());
+    // consumido 250 + 150,5 = 400,5; sobram 49,5 da dieta de 450 para o almoço (200) -> fator 0,2475, limitado a 0,5
+    expect(red.factor).toBe(0.5);
+    expect(red.leftover).toBeLessThan(0);
+  });
+  it('pulo e fator sobrevivem ao backup', async () => {
+    await skipMeal(D, plan.meals[0]);
+    await eatMeal(D, plan.meals[1], 1.25);
+    const parsed = parseBackup(JSON.stringify(await buildBackup()));
+    expect(parsed.ok).toBe(true);
   });
 });

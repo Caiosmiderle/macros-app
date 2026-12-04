@@ -49,7 +49,7 @@ export function PlannedMealCard({ plan, meal, date, dm, entries, redist, onAdd, 
   async function swap(shown: DayItem, scope: SwapScope) {
     if (!swapItem) return;
     // A tela mostra base × fator do dia; grava-se sempre na base.
-    const swapped: DayItem = r.factor === 1 || shown.grams == null ? shown : { ...shown, grams: shown.grams / r.factor };
+    const swapped: DayItem = r.factor === 1 || shown.grams == null || swapItem.fixed ? shown : { ...shown, grams: shown.grams / r.factor };
     const id = swapItem.itemId;
     const prevItems = dm?.items ?? null;
     const was = swapItem.name;
@@ -132,15 +132,16 @@ export function PlannedMealCard({ plan, meal, date, dm, entries, redist, onAdd, 
                 <div className="grow">
                   <p className="strong clamp-2">{it.name}</p>
                   <p className="muted num clamp-2">
-                    {it.free ? 'à vontade' : `${fmtTrim(it.grams ?? 0)} ${it.unit}`}
-                    {it.qty ? ` · ${it.qty}` : ''}
+                    {it.free ? 'à vontade' : it.skipped ? 'não comi hoje' : `${fmtTrim(it.grams ?? 0)} ${it.unit}`}
+                    {it.qty && !it.skipped ? ` · ${it.qty}` : ''}
+                    {it.fixed && !it.skipped && r.factor !== 1 ? ' · fixo' : ''}
                   </p>
                   {!it.free && it.per100g == null && <Badge tone="error">sem valores</Badge>}
                   {it.extra && <Badge tone="accent">regra aplicada</Badge>}
                 </div>
-                <p className="strong num">{it.free ? '' : `${fmt(m.kcal)} kcal`}</p>
+                <p className="strong num">{it.free ? '' : it.skipped ? '—' : `${fmt(m.kcal)} kcal`}</p>
               </button>
-              <Button variant="quiet" icon={ArrowLeftRight} aria-label={`Substituir ${it.name}`} disabled={!canEdit} onClick={() => setSwapItem(it)} />
+              <Button variant="quiet" icon={ArrowLeftRight} aria-label={`Substituir ${it.name}`} disabled={!canEdit || !!it.skipped} onClick={() => setSwapItem(it)} />
               </div>
             );
           })}

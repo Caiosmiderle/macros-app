@@ -3,11 +3,11 @@ import { macrosFor, sumMacros, ZERO_MACROS, type Macros, type Per100g } from '..
 
 export const NULL_PER100G: Per100g = { k: null, p: null, f: null, c: null, fi: null, na: null };
 
-type Itemish = Pick<PlanItem | DayItem, 'per100g' | 'grams' | 'free'>;
+type Itemish = Pick<PlanItem | DayItem, 'per100g' | 'grams' | 'free'> & { skipped?: boolean };
 
 /** Macros de um item do plano. "À vontade" e sem quantidade não entram na soma. */
 export function itemMacros(it: Itemish): Macros {
-  if (it.free || it.grams == null) return { ...ZERO_MACROS, missing: [] };
+  if (it.free || it.grams == null || it.skipped) return { ...ZERO_MACROS, missing: [] };
   return macrosFor(it.per100g ?? NULL_PER100G, it.grams);
 }
 

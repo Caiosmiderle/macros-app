@@ -21,40 +21,54 @@ export interface Redistribution {
   leftover: number;
 }
 
+export interface MealInput {
+  /** Kcal da refeição no plano (entra na dieta do dia). */
+  baseKcal: number;
+  status: MealStatus;
+  /** Das pendentes: kcal dos itens que podem ser escalados (padrão = baseKcal). Fora dela ficam os itens com quantidade fixa e os "não comi". */
+  scalableKcal?: number;
+  /** Das pendentes: kcal dos itens com quantidade fixada à mão (já decididos). */
+  fixedKcal?: number;
+}
+
 /**
  * Redistribui o que falta da dieta do dia entre as refeições pendentes, de forma proporcional.
- * Cálculo determinístico: fator = (dieta − já comido) / (kcal das pendentes), limitado a 0,5–1,5.
+ * Cálculo determinístico: fator = (dieta − já comido − itens fixados) / (kcal escaláveis das pendentes), limitado a 0,5–1,5.
  * Refeições puladas e extras (fora do plano) entram na conta só pelo que já foi comido.
  */
-export function redistribute(meals: { baseKcal: number; status: MealStatus }[], consumedKcal: number): Redistribution {
+export function redistribute(meals: MealInput[], consumedKcal: number): Redistribution {
   const budget = meals.reduce((s, m) => s + m.baseKcal, 0);
   const pending = meals.filter((m) => m.status === 'pending');
-  const pendingKcal = pending.reduce((s, m) => s + m.baseKcal, 0);
+  const pendingKcal = pending.reduce((s, m) => s + (m.scalableKcal ?? m.baseKcal), 0);
+  const fixedKcal = pending.reduce((s, m) => s + (m.fixedKcal ?? 0), 0);
   const skippedMeals = meals.filter((m) => m.status === 'skipped').length;
   const base = { budget, consumed: consumedKcal, pendingKcal, pendingMeals: pending.length, skippedMeals };
   if (pendingKcal <= 0) return { ...base, factor: 1, leftover: 0 };
-  const wanted = (budget - consumedKcal) / pendingKcal;
-  const factor = Math.min(MAX_FACTOR, Math.max(MIN_FACTOR, wanted));
-  return { ...base, factor, leftover: budget - consumedKcal - factor * pendingKcal };
+  const room = budget - consumedKcal - fixedKcal;
+  const factor = Math.min(MAX_FACTOR, Math.max(MIN_FACTOR, room / pendingKcal));
+  return { ...base, factor, leftover: room - factor * pendingKcal };
 }
 
-/** Escala as quantidades do dia (arredonda para 1 g). "À vontade" não muda; o texto de medida caseira deixa de valer. */
+/** Escala as quantidades do dia (arredonda para 1 g). "À vontade", "não comi" e quantidades fixas não mudam; o texto de medida caseira deixa de valer. */
 export function scaleDayItems(items: DayItem[], factor: number): DayItem[] {
   if (factor === 1) return items;
-  return items.map((i) => (i.free || i.grams == null ? i : { ...i, grams: Math.max(1, Math.round(i.grams * factor)), qty: null }));
+  return items.map((i) => (i.free || i.grams == null || i.skipped || i.fixed ? i : { ...i, grams: Math.max(1, Math.round(i.grams * factor)), qty: null }));
 }
 
 /**
  * Operação inversa para gravar ajustes feitos na tela (já escalada) de volta na base do plano.
- * Itens que o usuário não mexeu voltam idênticos à base; os alterados são divididos pelo fator.
+ * - Item que o usuário não mexeu volta idêntico à base (só trocando o "não comi" se for o caso).
+ * - Quantidade digitada à mão ou item novo (regra) fica como está e vira "fixo": a redistribuição não mexe mais nele.
  */
 export function unscaleDayItems(displayed: DayItem[], base: DayItem[], factor: number): DayItem[] {
-  if (factor === 1) return displayed;
   const byId = new Map(base.map((b) => [b.itemId, b]));
   return displayed.map((d) => {
     if (d.free || d.grams == null) return d;
     const b = byId.get(d.itemId);
-    if (b && !b.free && b.grams != null && Math.max(1, Math.round(b.grams * factor)) === d.grams && b.name === d.name && b.key === d.key) return b;
-    return { ...d, grams: d.grams / factor };
+    if (b && !b.free && b.grams != null && b.name === d.name && b.key === d.key) {
+      const shown = factor === 1 || b.skipped || b.fixed ? b.grams : Math.max(1, Math.round(b.grams * factor));
+      if (shown === d.grams) return !!d.skipped === !!b.skipped ? b : { ...b, skipped: d.skipped };
+    }
+    return { ...d, fixed: true, qty: null };
   });
 }

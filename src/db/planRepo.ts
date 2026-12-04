@@ -84,9 +84,16 @@ export function resolveDayMeal(meal: PlanMeal, dm: DayMeal | undefined, factor =
 export function dayRedistribution(plan: Plan, dayMeals: Map<string, DayMeal>, consumedKcal: number): Redistribution {
   return redistribute(
     plan.meals.map((pm) => {
-      const dm = dayMeals.get(pm.id);
-      const r = resolveDayMeal(pm, dm);
-      return { baseKcal: itemsTotals(r.baseItems).kcal, status: r.eaten ? 'eaten' : r.skipped ? 'skipped' : 'pending' };
+      const r = resolveDayMeal(pm, dayMeals.get(pm.id));
+      // A dieta do dia é a do plano (opção escolhida): ajustes e "não comi" do dia não mudam a meta, só como ela se distribui.
+      const planned = itemsTotals(pm.options.find((o) => o.id === r.optionId)?.items ?? defaultOption(pm).items).kcal;
+      const live = r.baseItems.filter((i) => !i.skipped);
+      return {
+        baseKcal: planned,
+        status: r.eaten ? 'eaten' : r.skipped ? 'skipped' : 'pending',
+        scalableKcal: itemsTotals(live.filter((i) => !i.fixed)).kcal,
+        fixedKcal: itemsTotals(live.filter((i) => i.fixed)).kcal,
+      };
     }),
     consumedKcal,
   );
@@ -133,7 +140,7 @@ export async function eatMeal(date: string, meal: PlanMeal, factor = 1): Promise
   const now = new Date().toISOString();
   const ids: number[] = [];
   for (const it of r.items) {
-    if (it.free || it.grams == null) continue;
+    if (it.free || it.grams == null || it.skipped) continue;
     const id = (await db.diary.add({
       date,
       mealId: meal.id,

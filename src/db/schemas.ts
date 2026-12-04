@@ -226,6 +226,10 @@ export const DayItemSchema = z.object({
   qty: z.string().nullable(),
   free: z.boolean(),
   extra: z.boolean().optional(),
+  /** "Não comi": o item fica de fora só neste dia e suas kcal voltam para o resto do dia. */
+  skipped: z.boolean().optional(),
+  /** Quantidade definida à mão para o dia: a redistribuição não mexe nela. */
+  fixed: z.boolean().optional(),
   /** Lista de substituição do item (a mesma do plano; usada pelo botão Substituir do dia). */
   subs: z.object({ baseGrams: z.number().positive(), alternatives: z.array(PlanAltSchema).max(80) }).nullable().optional(),
 });

@@ -7,6 +7,7 @@ import { buildBackup, parseBackup, restoreBackup } from './backup';
 import { getSetting } from './settings';
 import { SCHEMA_VERSION } from './schemas';
 import { applyRule } from '../plan/rules';
+import { itemsTotals } from '../plan/totals';
 
 const f = (k: number, p: number, fat: number, c: number) => ({ k, p, f: fat, c, fi: null, na: null });
 const mk = (id: string, grams: number | null, per100g: ReturnType<typeof f> | null, free = false) => ({
@@ -209,5 +210,20 @@ describe('pular refeição e redistribuir', () => {
     await eatMeal(D, plan.meals[1], 1.25);
     const parsed = parseBackup(JSON.stringify(await buildBackup()));
     expect(parsed.ok).toBe(true);
+  });
+  it('não comi um item: sai do registro do Comi e suas kcal vão para o resto do dia', async () => {
+    const dm0 = resolveDayMeal(plan.meals[0], undefined);
+    // café opção 1: a (250... 200 kcal) + b (100 kcal); marca o 'b' como não comido
+    await setDayItems(D, plan.meals[0], dm0.optionId, dm0.baseItems.map((i) => (i.itemId === 'b' ? { ...i, skipped: true } : i)));
+    const map = await dayMap();
+    const r = resolveDayMeal(plan.meals[0], map.get('cafe'));
+    expect(itemsTotals(r.items).kcal).toBe(200);
+    const red = dayRedistribution(plan, map, 0);
+    expect(red.budget).toBe(450); // a dieta do dia continua a do plano
+    expect(red.factor).toBeCloseTo(450 / 400, 6);
+    await eatMeal(D, plan.meals[0], red.factor);
+    const rows = await db.diary.where('date').equals(D).toArray();
+    expect(rows.map((e) => e.planItemId)).toEqual(['a']);
+    expect(rows[0].grams).toBe(113); // 100 g × 1,125
   });
 });

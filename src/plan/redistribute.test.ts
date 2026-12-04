@@ -69,12 +69,45 @@ describe('scaleDayItems / unscaleDayItems', () => {
     const shown = scaleDayItems(base, 1.333);
     expect(unscaleDayItems(shown, base, 1.333)).toEqual(base);
   });
-  it('o item alterado na tela volta para a base dividido pelo fator', () => {
+  it('o item alterado na tela fica fixo no valor digitado e os outros voltam à base', () => {
     const shown = scaleDayItems(base, 1.5).map((i) => (i.itemId === 'a' ? { ...i, grams: 180 } : i));
     const back = unscaleDayItems(shown, base, 1.5);
-    expect(back[0].grams).toBeCloseTo(120, 6);
+    expect(back[0]).toMatchObject({ grams: 180, fixed: true });
     expect(back[1]).toEqual(base[1]);
-    // e a tela mostra de novo 180 g
-    expect(scaleDayItems(back, 1.5)[0].grams).toBe(180);
+    // a tela segue mostrando 180 g mesmo se o fator mudar
+    expect(scaleDayItems(back, 1.2)[0].grams).toBe(180);
+  });
+});
+
+describe('itens "não comi" e quantidades fixas', () => {
+  it('item fora do dia entra na dieta mas não nas pendentes: o resto sobe para compensar', () => {
+    // almoço 700 kcal no plano, 100 kcal deles são do item que não foi comido
+    const r = redistribute([{ baseKcal: 700, status: 'pending', scalableKcal: 600 }, { baseKcal: 300, status: 'pending' }], 0);
+    expect(r.budget).toBe(1000);
+    expect(r.factor).toBeCloseTo(1000 / 900, 6);
+  });
+  it('quantidade fixada à mão sai da conta e o resto absorve a diferença', () => {
+    const r = redistribute([{ baseKcal: 700, status: 'pending', scalableKcal: 500, fixedKcal: 200 }, { baseKcal: 300, status: 'pending' }], 0);
+    expect(r.factor).toBeCloseTo((1000 - 200) / 800, 6);
+    expect(r.leftover).toBeCloseTo(0, 6);
+  });
+  it('scaleDayItems não mexe em item fixo nem em "não comi"', () => {
+    const items = [item('a', 100), { ...item('b', 100), fixed: true }, { ...item('c', 100), skipped: true }];
+    expect(scaleDayItems(items, 1.5).map((i) => i.grams)).toEqual([150, 100, 100]);
+  });
+  it('marcar "não comi" e voltar mantém o item idêntico à base', () => {
+    const base = [item('a', 100), item('b', 40)];
+    const shown = scaleDayItems(base, 1.25);
+    const off = unscaleDayItems(shown.map((i) => (i.itemId === 'b' ? { ...i, skipped: true } : i)), base, 1.25);
+    expect(off[1]).toEqual({ ...base[1], skipped: true });
+    expect(off[0]).toEqual(base[0]);
+    const back = unscaleDayItems(scaleDayItems(off, 1.25).map((i) => (i.itemId === 'b' ? { ...i, skipped: false } : i)), off, 1.25);
+    expect(back[1]).toEqual({ ...base[1], skipped: false });
+  });
+  it('quantidade digitada vira fixa e continua a mesma quando o fator muda', () => {
+    const base = [item('a', 100)];
+    const edited = unscaleDayItems([{ ...scaleDayItems(base, 1.2)[0], grams: 90 }], base, 1.2);
+    expect(edited[0]).toMatchObject({ grams: 90, fixed: true });
+    expect(scaleDayItems(edited, 1.4)[0].grams).toBe(90);
   });
 });

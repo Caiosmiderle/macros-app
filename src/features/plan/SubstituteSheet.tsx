@@ -6,7 +6,8 @@ import { itemMacros } from '../../plan/totals';
 import {
   applySwap, calculatedOptions, mergeOptions, prescribedOptions, type MergedOptions, type OptionDiff, type SwapOption, type Swappable,
 } from '../../plan/substitution';
-import { Badge, BottomSheet, Button, Icon, Notice, Tabs } from '../../ui';
+import { normalize } from '../../data/taco';
+import { Badge, BottomSheet, Button, Icon, Notice, Tabs, TextInput } from '../../ui';
 import { buildCalcPool, groupOfItem } from './swapPool';
 
 export type SwapScope = 'day' | 'always';
@@ -84,6 +85,7 @@ export function SubstituteSheet({ item, defaultScope, allowDay, allowAlways = tr
   const [step, setStep] = useState<'list' | 'confirm'>('list');
   const [scope, setScope] = useState<SwapScope>(defaultScope);
   const [more, setMore] = useState(false);
+  const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -93,12 +95,13 @@ export function SubstituteSheet({ item, defaultScope, allowDay, allowAlways = tr
     setSelected(null);
     setStep('list');
     setMore(false);
+    setQ('');
     setScope(allowDay && (defaultScope === 'day' || !allowAlways) ? 'day' : 'always');
     void (async () => {
       const [{ pool, categoryOf }, restrictions] = await Promise.all([buildCalcPool(), getSetting('restrictions')]);
       const group = groupOfItem(item, categoryOf);
       const prescribed = prescribedOptions(item);
-      const calculated = calculatedOptions(item, group, pool, { restrictions, limit: 40 });
+      const calculated = calculatedOptions(item, group, pool, { restrictions, limit: 300 });
       if (!alive) return;
       setNoGroup(group == null || group === 'veg');
       setMerged(mergeOptions(prescribed, calculated));
@@ -122,7 +125,12 @@ export function SubstituteSheet({ item, defaultScope, allowDay, allowAlways = tr
     onClose();
   }
 
-  const calcShown = merged ? (more ? merged.calculated : merged.calculated.slice(0, SHOWN_CALC)) : [];
+  // Com busca, mostra tudo que casa (prescritas e calculadas); sem busca, as melhores equivalências primeiro.
+  const nq = normalize(q.trim());
+  const hit = (o: SwapOption) => normalize(o.name).includes(nq);
+  const prescribedShown = merged ? (nq ? merged.prescribed.filter(hit) : merged.prescribed) : [];
+  const calcAll = merged ? (nq ? merged.calculated.filter(hit) : merged.calculated) : [];
+  const calcShown = nq || more ? calcAll : calcAll.slice(0, SHOWN_CALC);
 
   return (
     <BottomSheet
@@ -162,10 +170,14 @@ export function SubstituteSheet({ item, defaultScope, allowDay, allowAlways = tr
 
           {!merged && <p className="muted">Calculando opções…</p>}
 
-          {merged && merged.prescribed.length > 0 && (
+          {merged && (
+            <TextInput label="Buscar alimento" placeholder="ex.: acém, picanha, tilápia" value={q} onChange={setQ} autoComplete="off" autoCorrect="off" enterKeyHint="search" />
+          )}
+
+          {merged && prescribedShown.length > 0 && (
             <div className="stack stack--tight">
               <p className="field__label">Prescritas pela nutricionista</p>
-              {merged.prescribed.map((o) => (
+              {prescribedShown.map((o) => (
                 <OptionCard key={`p-${o.name}`} o={o} selected={selected === o} onPick={() => setSelected(o)} />
               ))}
             </div>
@@ -176,12 +188,13 @@ export function SubstituteSheet({ item, defaultScope, allowDay, allowAlways = tr
               <p className="field__label">Calculadas pelo app</p>
               {noGroup && merged.calculated.length === 0 && <Notice tone="info">Não consegui classificar este alimento para calcular equivalentes. Só valem as opções prescritas.</Notice>}
               {!noGroup && merged.calculated.length === 0 && <Notice tone="info">Nenhuma equivalência calculada com os filtros atuais.</Notice>}
+              {nq && calcAll.length === 0 && prescribedShown.length === 0 && <Notice tone="info">Nada com “{q.trim()}” neste grupo de alimentos.</Notice>}
               {calcShown.map((o) => (
                 <OptionCard key={`c-${o.key}`} o={o} selected={selected === o} onPick={() => setSelected(o)} />
               ))}
-              {merged.calculated.length > SHOWN_CALC && !more && (
+              {!nq && calcAll.length > SHOWN_CALC && !more && (
                 <Button block onClick={() => setMore(true)}>
-                  Mostrar mais {merged.calculated.length - SHOWN_CALC}
+                  Mostrar mais {calcAll.length - SHOWN_CALC}
                 </Button>
               )}
               <p className="muted">A quantidade iguala o macro principal do grupo; os outros macros mostram o desvio. Confira antes de trocar.</p>

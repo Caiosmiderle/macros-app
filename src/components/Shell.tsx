@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { nativeTabBar } from '../native/bridge';
 import { NavBar } from '../ui';
 import { BackupReminder } from './BackupReminder';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -80,6 +81,11 @@ export function Shell() {
   useVisualViewport();
   const { pathname } = useLocation();
   const chat = pathname === '/chat';
+  const native = nativeTabBar();
+  useEffect(() => {
+    // No app de iPhone a barra de abas é nativa (vidro) e fica por cima da página.
+    document.documentElement.classList.toggle('native-tabbar', native);
+  }, [native]);
   useEffect(() => {
     // o aviso (snackbar) não pode cobrir o campo de mensagem do chat
     document.documentElement.classList.toggle('route-chat', chat);
@@ -95,7 +101,7 @@ export function Shell() {
           </ErrorBoundary>
         </div>
       </main>
-      <NavBar />
+      {!native && <NavBar />}
     </div>
   );
 }

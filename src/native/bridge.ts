@@ -18,7 +18,12 @@ export const isNativeApp = (): boolean => handler() !== null;
 export type NativeMessage =
   | { type: 'today'; summary: import('./nextMeal').TodaySummary | null; liveActivity: boolean }
   | { type: 'file'; filename: string; mime: string; text: string }
-  | { type: 'backup'; filename: string; text: string };
+  | { type: 'backup'; filename: string; text: string }
+  | { type: 'route'; path: string }
+  | { type: 'haptic'; style: HapticStyle }
+  | { type: 'chrome'; tabBar: boolean };
+
+export type HapticStyle = 'light' | 'medium' | 'success' | 'warning' | 'selection';
 
 export function postNative(message: NativeMessage): void {
   try {
@@ -27,6 +32,18 @@ export function postNative(message: NativeMessage): void {
     // A ponte some se o app fechar a página no meio; o site segue sem ela.
   }
 }
+
+/** Vibração do iPhone (o Safari não vibra); fora do app não faz nada. */
+export function haptic(style: HapticStyle = 'light'): void {
+  postNative({ type: 'haptic', style });
+}
+
+/**
+ * true quando o app desenha a barra de abas nativa por cima da página. O app avisa antes de a página
+ * carregar (`window.__caiTabBar`); uma versão do app sem a barra continua vendo a do site.
+ */
+export const nativeTabBar = (): boolean =>
+  isNativeApp() && (window as unknown as { __caiTabBar?: boolean }).__caiTabBar === true;
 
 /** Liga ou desliga a Live Activity "Próxima refeição" (só no app de iPhone). */
 const LIVE_KEY = 'imacros.liveActivity';

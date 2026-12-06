@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Keyb
 import type { LucideIcon } from 'lucide-react';
 import { Icon } from './Icon';
 import { useSnackbar } from './Snackbar';
+import { haptic } from '../native/bridge';
 
 export const HOLD_DELAY_MS = 120; // o preenchimento só aparece depois disto: toque curto não "pisca"
 const MOVE_TOLERANCE_PX = 10;
@@ -42,6 +43,7 @@ export function useHold({ holdMs = 550, onComplete, onTap, disabled }: Options) 
       origin.current = null;
       try {
         navigator.vibrate?.(15); // só Android; no iOS não existe
+        haptic('medium'); // no app de iPhone
       } catch {
         /* ignora */
       }

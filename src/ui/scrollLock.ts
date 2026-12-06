@@ -1,3 +1,5 @@
+import { postNative } from '../native/bridge';
+
 let locks = 0;
 let saved: { y: number; bodyStyle: string } | null = null;
 
@@ -10,6 +12,7 @@ export function lockScroll(): () => void {
   if (locks === 0) {
     saved = { y: main?.scrollTop ?? 0, bodyStyle: document.body.style.cssText };
     if (main) main.style.overflowY = 'hidden';
+    postNative({ type: 'chrome', tabBar: false }); // a barra nativa não cobre o rodapé da sheet
   }
   locks += 1;
   let released = false;
@@ -23,6 +26,7 @@ export function lockScroll(): () => void {
         main.scrollTop = saved.y;
       }
       saved = null;
+      postNative({ type: 'chrome', tabBar: true });
     }
   };
 }

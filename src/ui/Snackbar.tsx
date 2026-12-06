@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { haptic } from '../native/bridge';
 
 export interface SnackOptions {
   message: string;
@@ -29,6 +30,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
   const show = useCallback((o: SnackOptions) => {
     window.clearTimeout(timer.current);
     setSnack({ ...o, id: ++seq.current });
+    haptic('light');
     timer.current = window.setTimeout(() => setSnack(null), o.duration ?? 6000);
   }, []);
 

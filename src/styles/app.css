@@ -534,3 +534,21 @@
   font-style: normal;
   font-size: var(--fs-14);
 }
+
+/* Dentro do C.A.I. (iPhone) a barra de abas é nativa, de vidro, por cima da página: a do site some e o
+   conteúdo ganha espaço embaixo para rolar por trás dela. */
+.native-tabbar {
+  --nav-h: 66px;
+}
+.native-tabbar .nav {
+  display: none;
+}
+.native-tabbar .shell__main {
+  padding-bottom: calc(var(--s-8) + var(--nav-h) + env(safe-area-inset-bottom));
+}
+.native-tabbar .shell__main--chat {
+  padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
+}
+.native-tabbar.kb-open .shell__main--chat {
+  padding-bottom: 0;
+}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { exportBackupJson } from '../db/backup';
 import { useActivePlan, resolveDayMeal, useDayMeals } from '../db/planRepo';
 import { todayISO } from '../domain/dates';
@@ -24,6 +25,25 @@ function Bridge() {
   const { plan } = useActivePlan();
   const dayMeals = useDayMeals(today);
   const { calc } = useProfileData();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+
+  // A barra de abas nativa marca a aba certa e manda trocar de tela por aqui.
+  useEffect(() => {
+    postNative({ type: 'route', path: pathname });
+  }, [pathname]);
+  useEffect(() => {
+    const w = window as unknown as { imacrosNavigate?: (to: unknown) => void };
+    w.imacrosNavigate = (to) => {
+      if (typeof to !== 'string' || !to.startsWith('/')) return;
+      if (to === window.location.hash.slice(1) || (to === '/' && !window.location.hash.slice(1))) {
+        document.querySelector('.shell__main')?.scrollTo({ top: 0, behavior: 'smooth' });
+      } else navigate(to);
+    };
+    return () => {
+      delete w.imacrosNavigate;
+    };
+  }, [navigate]);
 
   // O horário anda: a próxima refeição muda sem nenhum toque.
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom';
 import { Shell } from './components/Shell';
 import { UpdatePrompt } from './components/UpdatePrompt';
+import { NativeBridge } from './native/NativeBridge';
 import { Today } from './pages/Today';
 import { ProgressPage } from './features/progress/ProgressPage';
 import { ChatPage } from './features/chat/ChatPage';
@@ -27,6 +28,7 @@ export function App() {
         </Route>
       </Routes>
       <UpdatePrompt />
+      <NativeBridge />
     </>
   );
 }

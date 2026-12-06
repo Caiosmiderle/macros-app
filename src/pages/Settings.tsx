@@ -11,9 +11,10 @@ import { forceUpdate } from '../lib/forceUpdate';
 import { useOnline } from '../lib/useOnline';
 import { todayISO } from '../domain/dates';
 import { fmt } from '../lib/format';
-import { Badge, BottomSheet, Button, Card, CardTitle, Notice, PageHeader, Select, Tabs, TextInput, useSnackbar } from '../ui';
+import { Badge, BottomSheet, Button, Card, CardTitle, Notice, PageHeader, Select, Switch, Tabs, TextInput, useSnackbar } from '../ui';
 import { RestoreFlow } from '../components/RestoreFlow';
 import { InstallCard } from '../components/InstallCard';
+import { isNativeApp, liveActivityEnabled, setLiveActivityEnabled } from '../native/bridge';
 import { CustomFoodsCard } from '../features/diary/CustomFoodsCard';
 import { MealsEditor } from '../features/diary/MealsEditor';
 
@@ -30,6 +31,7 @@ export function Settings() {
     <>
       <PageHeader title="Configurações" action={<Button variant="secondary" icon={ChevronLeft} aria-label="Voltar" onClick={() => navigate('/perfil')} />} />
       <InstallCard />
+      <LiveActivityCard />
       <ApiKeyCard />
       <MealsEditor />
       <CustomFoodsCard />
@@ -43,6 +45,27 @@ export function Settings() {
         <p className="muted">Macros v{__APP_VERSION__} · Tudo fica neste aparelho. Sem contas, sem analytics, sem scripts de terceiros.</p>
       </Card>
     </>
+  );
+}
+
+/** Só no app de iPhone: liga a Live Activity da próxima refeição na tela bloqueada. */
+function LiveActivityCard() {
+  const [on, setOn] = useState(liveActivityEnabled);
+  if (!isNativeApp()) return null;
+  return (
+    <Card>
+      <div className="row row--spread">
+        <CardTitle hint="Mostra na tela bloqueada e na Dynamic Island quanto falta para a próxima refeição e o que resta de kcal e proteína.">Próxima refeição na tela bloqueada</CardTitle>
+        <Switch
+          checked={on}
+          label="Próxima refeição na tela bloqueada"
+          onChange={(v) => {
+            setOn(v);
+            setLiveActivityEnabled(v);
+          }}
+        />
+      </div>
+    </Card>
   );
 }
 

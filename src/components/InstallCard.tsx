@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, Share } from 'lucide-react';
+import { isNativeApp } from '../native/bridge';
 import { Badge, Button, Card, CardTitle, Icon, Notice } from '../ui';
 
 interface InstallEvent extends Event {
@@ -7,7 +8,7 @@ interface InstallEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
+const isStandalone = () => isNativeApp() || window.matchMedia?.('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 /** Instalar na tela inicial: botão no Android/Chrome; passo a passo no iPhone (o Safari não tem botão). */

@@ -8,6 +8,7 @@ interface NativeHandler {
 }
 
 function handler(): NativeHandler | null {
+  if (typeof window === 'undefined') return null; // testes e build fora do navegador
   const w = window as unknown as { webkit?: { messageHandlers?: { imacros?: NativeHandler } } };
   return w.webkit?.messageHandlers?.imacros ?? null;
 }
@@ -21,7 +22,10 @@ export type NativeMessage =
   | { type: 'backup'; filename: string; text: string }
   | { type: 'route'; path: string }
   | { type: 'haptic'; style: HapticStyle }
-  | { type: 'chrome'; tabBar: boolean };
+  | { type: 'chrome'; tabBar: boolean }
+  | { type: 'requestWorkouts'; since: string }
+  | { type: 'weight'; date: string; weightKg: number }
+  | { type: 'requestKey' };
 
 export type HapticStyle = 'light' | 'medium' | 'success' | 'warning' | 'selection';
 

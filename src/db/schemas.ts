@@ -59,8 +59,11 @@ export const WorkoutSchema = z.object({
   kcalBand: optNum,
   avgHr: optNum.optional(),
   distanceKm: optNum,
-  source: z.enum(['band', 'manual']),
+  /** `app`: corrida do CRUNNING ou treino do Anilha, trazido pelo app de iPhone (C.A.I.). */
+  source: z.enum(['band', 'manual', 'app']),
   note: z.string().max(300).nullable().optional(),
+  /** Código estável do treino no app de origem (`crunning:…`, `anilha:…`). */
+  externalId: z.string().max(80).optional(),
 });
 export type Workout = z.infer<typeof WorkoutSchema>;
 

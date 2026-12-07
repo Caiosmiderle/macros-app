@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
+import { nativeApiKey } from '../native/nativeKey';
 
 const KEY = 'anthropicApiKey';
 
@@ -20,8 +21,9 @@ export async function saveApiKey(value: string): Promise<void> {
   await db.secrets.put({ key: KEY, value: v });
 }
 
+/** A chave colada aqui; dentro do app de iPhone, sem ela, a do CRUNNING (só em memória). */
 export async function getApiKey(): Promise<string | null> {
-  return (await db.secrets.get(KEY))?.value ?? null;
+  return (await db.secrets.get(KEY))?.value ?? (await nativeApiKey());
 }
 
 export async function deleteApiKey(): Promise<void> {

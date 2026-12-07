@@ -8,6 +8,7 @@ import type { ProfileCalc } from '../../domain/profileCalc';
 import { fmt, formatDateShort } from '../../lib/format';
 import { Badge, BottomSheet, Button, Card, CardTitle, DateInput, EmptyState, NumberInput, Select, useSnackbar } from '../../ui';
 import { Dumbbell } from 'lucide-react';
+import { forgetRemovedAppWorkout, rememberRemovedAppWorkout } from '../../native/appWorkouts';
 
 const TYPES = ['Musculação', 'Corrida', 'Esteira', 'Bike', 'Caminhada', 'Outro'];
 const DISTANCE_TYPES = ['Corrida', 'Esteira', 'Bike', 'Caminhada'];
@@ -19,7 +20,15 @@ export function WorkoutsCard({ workouts, calc, weightKg }: { workouts: Workout[]
 
   async function remove(w: Workout) {
     await db.workouts.delete(w.id as number);
-    snack.show({ message: 'Treino removido.', actionLabel: 'Desfazer', onAction: () => void db.workouts.put(w) });
+    if (w.externalId) rememberRemovedAppWorkout(w.externalId); // não volta na próxima sincronização
+    snack.show({
+      message: 'Treino removido.',
+      actionLabel: 'Desfazer',
+      onAction: () => {
+        if (w.externalId) forgetRemovedAppWorkout(w.externalId);
+        void db.workouts.put(w);
+      },
+    });
   }
 
   return (
@@ -54,7 +63,13 @@ export function WorkoutsCard({ workouts, calc, weightKg }: { workouts: Workout[]
                   </div>
                   <div className="align-right">
                     <p className="strong num">{w.kcalBand != null ? `${fmt(w.kcalBand)} kcal` : net != null ? `~${fmt(net)} kcal` : 'sem kcal'}</p>
-                    {w.source === 'band' ? <Badge>pulseira</Badge> : <Badge tone="accent">manual</Badge>}
+                    {w.source === 'band' ? (
+                      <Badge>pulseira</Badge>
+                    ) : w.source === 'app' ? (
+                      <Badge>{w.externalId?.startsWith('anilha:') ? 'Anilha' : 'CRUNNING'}</Badge>
+                    ) : (
+                      <Badge tone="accent">manual</Badge>
+                    )}
                   </div>
                   <Button variant="quiet" icon={Trash2} aria-label={`Remover treino de ${formatDateShort(w.date)}`} onClick={() => void remove(w)} />
                 </div>

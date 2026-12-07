@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { exportBackupJson } from '../db/backup';
+import { db } from '../db/db';
+import { addDays } from '../domain/dates';
+import { mergeAppWorkouts, parseAppWorkouts, removedAppWorkouts } from './appWorkouts';
 import { useActivePlan, resolveDayMeal, useDayMeals } from '../db/planRepo';
 import { todayISO } from '../domain/dates';
 import { dayTotals } from '../domain/diary';
@@ -27,6 +31,31 @@ function Bridge() {
   const { calc } = useProfileData();
   const { pathname } = useLocation();
   const navigate = useNavigate();
+
+  // Corridas do CRUNNING e treinos do Anilha entram nos treinos daqui (o app manda quando pedimos).
+  useEffect(() => {
+    const w = window as unknown as { imacrosReceiveWorkouts?: (raw: unknown) => void };
+    w.imacrosReceiveWorkouts = (raw) => {
+      void (async () => {
+        const writes = mergeAppWorkouts(await db.workouts.toArray(), parseAppWorkouts(raw), removedAppWorkouts());
+        if (writes.length) await db.workouts.bulkPut(writes);
+      })();
+    };
+    const ask = () => postNative({ type: 'requestWorkouts', since: addDays(todayISO(), -30) });
+    const onVisible = () => document.visibilityState === 'visible' && ask();
+    ask();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      delete w.imacrosReceiveWorkouts;
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
+  // A última pesagem vira o peso do CRUNNING (calorias da corrida).
+  const lastWeight = useLiveQuery(() => db.weights.orderBy('date').last(), []);
+  useEffect(() => {
+    if (lastWeight) postNative({ type: 'weight', date: lastWeight.date, weightKg: lastWeight.weightKg });
+  }, [lastWeight?.date, lastWeight?.weightKg]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A barra de abas nativa marca a aba certa e manda trocar de tela por aqui.
   useEffect(() => {

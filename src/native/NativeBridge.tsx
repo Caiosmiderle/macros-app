@@ -10,7 +10,7 @@ import { todayISO } from '../domain/dates';
 import { dayTotals } from '../domain/diary';
 import { useDay, useMeals } from '../features/diary/useDiary';
 import { useProfileData } from '../lib/useProfileData';
-import { isNativeApp, liveActivityEnabled, postNative } from './bridge';
+import { isNativeApp, postNative } from './bridge';
 import { nextMeal, type TodaySummary } from './nextMeal';
 
 const BACKUP_KEY = 'imacros.nativeBackupDate';
@@ -22,7 +22,6 @@ export function NativeBridge() {
 
 function Bridge() {
   const [now, setNow] = useState(() => new Date());
-  const [live, setLive] = useState(liveActivityEnabled);
   const today = todayISO(now);
   const data = useDay(today);
   const meals = useMeals();
@@ -79,13 +78,10 @@ function Bridge() {
     const tick = () => setNow(new Date());
     const id = window.setInterval(tick, 60_000);
     const onVisible = () => document.visibilityState === 'visible' && tick();
-    const onLive = () => setLive(liveActivityEnabled());
     document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('imacros-live-activity', onLive);
     return () => {
       window.clearInterval(id);
       document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('imacros-live-activity', onLive);
     };
   }, []);
 
@@ -110,9 +106,9 @@ function Bridge() {
     };
   }, [data, meals, plan, dayMeals, calc, now, today]);
 
-  const key = JSON.stringify(summary) + live;
+  const key = JSON.stringify(summary);
   useEffect(() => {
-    if (summary) postNative({ type: 'today', summary, liveActivity: live });
+    if (summary) postNative({ type: 'today', summary, liveActivity: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 

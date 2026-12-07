@@ -17,7 +17,9 @@ function handler(): NativeHandler | null {
 export const isNativeApp = (): boolean => handler() !== null;
 
 export type NativeMessage =
-  | { type: 'today'; summary: import('./nextMeal').TodaySummary | null; liveActivity: boolean }
+  // liveActivity sempre false: o Caio não quer a Live Activity do imacros (07/12/2026). O campo
+  // fica porque o C.A.I. build-6 liga a atividade quando ele falta; o resumo agora vai para o widget.
+  | { type: 'today'; summary: import('./nextMeal').TodaySummary | null; liveActivity: false }
   | { type: 'file'; filename: string; mime: string; text: string }
   | { type: 'backup'; filename: string; text: string }
   | { type: 'route'; path: string }
@@ -49,10 +51,3 @@ export function haptic(style: HapticStyle = 'light'): void {
 export const nativeTabBar = (): boolean =>
   isNativeApp() && (window as unknown as { __caiTabBar?: boolean }).__caiTabBar === true;
 
-/** Liga ou desliga a Live Activity "Próxima refeição" (só no app de iPhone). */
-const LIVE_KEY = 'imacros.liveActivity';
-export const liveActivityEnabled = (): boolean => localStorage.getItem(LIVE_KEY) !== '0';
-export function setLiveActivityEnabled(on: boolean): void {
-  localStorage.setItem(LIVE_KEY, on ? '1' : '0');
-  window.dispatchEvent(new Event('imacros-live-activity'));
-}

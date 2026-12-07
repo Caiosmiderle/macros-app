@@ -65,7 +65,7 @@ export function ChatPage() {
 
   if (!keyLoading && !mask) {
     return (
-      <>
+      <div className="chat-sem-chave">
         <PageHeader title="Chat" />
         <EmptyState
           icon={KeyRound}
@@ -77,7 +77,7 @@ export function ChatPage() {
             </Button>
           }
         />
-      </>
+      </div>
     );
   }
 

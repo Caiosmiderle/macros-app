@@ -3,6 +3,7 @@ export { Card, CardTitle } from './Card';
 export { Chip, Badge } from './Chip';
 export { Tabs } from './Tabs';
 export { Ring } from './Ring';
+export { MacroRings, type RingSpec } from './MacroRings';
 export { Bar, type BarKind } from './Bar';
 export { BottomSheet } from './BottomSheet';
 export { SnackbarProvider, useSnackbar } from './Snackbar';

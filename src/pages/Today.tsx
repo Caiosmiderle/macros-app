@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, UserRound } from 'lucide-react';
 import { removeEntry, restoreEntry, setDayComplete } from '../db/diaryRepo';
@@ -8,7 +8,7 @@ import { dayTotals, remaining } from '../domain/diary';
 import { fiberTarget, waterTarget } from '../domain/targets';
 import { formatDateLong, fmt } from '../lib/format';
 import { useProfileData } from '../lib/useProfileData';
-import { AnimatedNumber, Bar, Button, Card, Chip, EmptyState, Notice, Ring, Tabs, useSnackbar } from '../ui';
+import { AnimatedNumber, Bar, Button, Card, Chip, EmptyState, MacroRings, Notice, Tabs, useSnackbar } from '../ui';
 import { dayRedistribution, resolveDayMeal, useActivePlan, useDayMeals } from '../db/planRepo';
 import { itemsTotals } from '../plan/totals';
 import { PlannedMealCard } from '../features/plan/PlannedMealCard';
@@ -58,14 +58,21 @@ export function Today() {
 
   return (
     <>
-      <div className="day-selector">
-        <Button variant="ghost" icon={ChevronLeft} aria-label="Dia anterior" onClick={() => setDay(addDays(day, -1))} />
+      <header className="day-selector">
         <div className="day-selector__label">
           <h1 className="page-head__title">{isToday ? 'Hoje' : label.split(',')[0]}</h1>
-          <p className="muted">{label}</p>
+          <p className="page-head__sub">{label}</p>
         </div>
-        <Button variant="ghost" icon={ChevronRight} aria-label="Próximo dia" onClick={() => setDay(addDays(day, 1))} />
-      </div>
+        <div className="day-selector__nav">
+          {!isToday && (
+            <Button variant="secondary" className="day-selector__today" onClick={() => setDay(todayISO())}>
+              Hoje
+            </Button>
+          )}
+          <Button variant="secondary" icon={ChevronLeft} aria-label="Dia anterior" onClick={() => setDay(addDays(day, -1))} />
+          <Button variant="secondary" icon={ChevronRight} aria-label="Próximo dia" onClick={() => setDay(addDays(day, 1))} />
+        </div>
+      </header>
 
       <Tabs<View>
         ariaLabel="Visão"
@@ -99,33 +106,59 @@ export function Today() {
           {target && left && (
             <Card>
               <div className="stack stack--loose">
-                <Ring value={eaten.kcal} max={target.kcal} ariaLabel={`${fmt(eaten.kcal)} de ${fmt(target.kcal)} kcal`}>
-                  <span className="big-num num">
-                    <AnimatedNumber value={Math.abs(left.kcal)} />
-                  </span>
-                  <span className="muted">{left.kcal >= 0 ? 'kcal restantes' : 'kcal acima da meta'}</span>
-                </Ring>
-                <div className={plan ? 'grid-3' : 'grid-2'}>
-                  <div className="macro-stat">
-                    <span className="macro-stat__name">Meta</span>
-                    <span className="strong num">{fmt(target.kcal)}</span>
-                  </div>
-                  {plan && (
-                    <div className="macro-stat">
-                      <span className="macro-stat__name">Planejado</span>
-                      <span className="strong num">{fmt(plannedKcal)}</span>
+                {/* Anéis de fora para dentro: kcal, proteína, carboidrato e gordura; os números ficam ao lado */}
+                <div className="today-hero">
+                  <MacroRings
+                    ariaLabel={`${fmt(eaten.kcal)} de ${fmt(target.kcal)} kcal; proteína ${fmt(eaten.proteinG)} de ${fmt(target.proteinG)} g; carboidrato ${fmt(eaten.carbG)} de ${fmt(target.carbG)} g; gordura ${fmt(eaten.fatG)} de ${fmt(target.fatG)} g`}
+                    rings={[
+                      { label: 'Calorias', value: eaten.kcal, max: target.kcal, color: 'var(--c-kcal)' },
+                      { label: 'Proteína', value: eaten.proteinG, max: target.proteinG, color: 'var(--c-protein)' },
+                      { label: 'Carboidrato', value: eaten.carbG, max: target.carbG, color: 'var(--c-carb)' },
+                      { label: 'Gordura', value: eaten.fatG, max: target.fatG, color: 'var(--c-fat)' },
+                    ]}
+                  />
+                  <div className="today-hero__legend">
+                    <div>
+                      <p className="today-hero__left num">
+                        <AnimatedNumber value={Math.abs(left.kcal)} />
+                      </p>
+                      <p className="muted">{left.kcal >= 0 ? 'kcal restantes' : 'kcal acima da meta'}</p>
                     </div>
-                  )}
-                  <div className="macro-stat">
-                    <span className="macro-stat__name">Comido</span>
-                    <span className="strong num">{fmt(eaten.kcal)}</span>
+                    {(
+                      [
+                        ['Proteína', eaten.proteinG, target.proteinG, 'var(--c-protein)'],
+                        ['Carbo', eaten.carbG, target.carbG, 'var(--c-carb)'],
+                        ['Gordura', eaten.fatG, target.fatG, 'var(--c-fat)'],
+                      ] as const
+                    ).map(([name, value, max, color]) => (
+                      <div key={name} className="today-hero__row num">
+                        <span className="today-hero__name">
+                          <span className="today-hero__dot" style={{ '--dot': color } as CSSProperties} aria-hidden="true" />
+                          {name}
+                        </span>
+                        <span>
+                          <strong>{fmt(value)}</strong> <small>/ {fmt(max)} g</small>
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 </div>
-                <div className="stack">
-                  <Bar kind="protein" label="Proteína" value={eaten.proteinG} max={target.proteinG} />
-                  <Bar kind="carb" label="Carboidrato" value={eaten.carbG} max={target.carbG} />
-                  <Bar kind="fat" label="Gordura" value={eaten.fatG} max={target.fatG} />
-                  <Bar kind="fiber" label="Fibra" value={eaten.fiberG} max={fiberTarget(target.kcal)} />
+                <Bar kind="fiber" label="Fibra" value={eaten.fiberG} max={fiberTarget(target.kcal)} />
+                <div className="today-stats num">
+                  <div>
+                    <span>Meta</span>
+                    <strong>{fmt(target.kcal)}</strong>
+                  </div>
+                  {plan && (
+                    <div>
+                      <span>Planejado</span>
+                      <strong>{fmt(plannedKcal)}</strong>
+                    </div>
+                  )}
+                  <div>
+                    <span>Comido</span>
+                    <strong>{fmt(eaten.kcal)}</strong>
+                  </div>
                 </div>
                 {eaten.missing.length > 0 && <Notice tone="warn">Algum alimento não tem dado de {eaten.missing.join(', ')}. O total pode estar um pouco abaixo do real.</Notice>}
                 <div className="stack">

@@ -56,7 +56,9 @@ export function SwipeRow({ children, actionLabel, onAction, tone = 'danger' }: P
     <div className="swipe">
       <button
         type="button"
-        className={`swipe__action swipe__action--${tone}`}
+        className={`swipe__action swipe__action--${tone} ${dragging ? 'swipe__action--drag' : ''}`}
+        // Só a parte já revelada: o cartão é de vidro (translúcido) e a ação não pode aparecer por trás da linha.
+        style={{ width: Math.max(0, -dx), visibility: dx === 0 && !dragging ? 'hidden' : 'visible' }}
         tabIndex={open ? 0 : -1}
         aria-hidden={!open}
         onClick={() => {

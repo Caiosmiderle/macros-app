@@ -1,41 +1,54 @@
 /* ============================================================
    TEMA — único lugar com cores, tamanhos, raios e tempos.
-   Componentes só usam var(--...). Tema claro apenas.
+   Componentes só usam var(--...). Claro e escuro (prefers-color-scheme).
    ============================================================ */
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
 
-  /* Superfícies e texto */
-  --c-bg: #f6f8f7;
-  --c-card: #ffffff;
-  --c-border: #e3e8e5;
+  /* Superfícies e texto. Visual do iOS 26, como o CRUNNING e o Anilha no C.A.I.: fundo com um verde
+     suave, cartões de vidro (translúcidos com desfoque) e o verde do imacros como destaque. */
+  --c-bg: #f2f6f3;
+  --c-bg-glow-1: rgba(14, 124, 95, 0.1);
+  --c-bg-glow-2: rgba(120, 190, 160, 0.14);
+  --c-card: rgba(255, 255, 255, 0.72);
+  --c-card-solid: #ffffff;
+  --c-sheet: rgba(248, 250, 249, 0.92);
+  --c-fill: rgba(118, 128, 122, 0.12);
+  --c-fill-press: rgba(118, 128, 122, 0.2);
+  --c-thumb: #ffffff;
+  --c-border: rgba(15, 20, 18, 0.08);
+  --c-separator: rgba(15, 20, 18, 0.1);
   --c-text: #0f1412;
-  --c-text-2: #56615b;
+  --c-text-2: #5f6a64;
+  --c-text-3: #9aa39e;
 
   /* Destaque */
   --c-accent: #0e7c5f;
-  --c-accent-soft: #e3f3ec;
+  --c-accent-soft: rgba(14, 124, 95, 0.12);
   --c-accent-press: #0a6149;
   --c-on-accent: #ffffff;
 
   /* Macros (sempre com rótulo; cor só em barras, anéis e pontos) */
   --c-protein: #2f5fd0;
-  --c-carb: #c8780a;
+  --c-carb: #d4820c;
   --c-fat: #8a4fd6;
   --c-kcal: var(--c-accent);
   --c-fiber: #5e7a8c;
-  --c-water: #5e7a8c;
+  --c-water: #2a8fbf;
 
   /* Estados */
   --c-warn: #b45309;
-  --c-warn-soft: #fdf1e3;
-  --c-error: #b42318;
-  --c-error-soft: #fdecea;
-  --c-track: var(--c-border);
-  --c-overlay: rgba(15, 20, 18, 0.4);
-  --c-snack-bg: var(--c-text);
+  --c-warn-soft: rgba(180, 83, 9, 0.1);
+  --c-error: #c42b1c;
+  --c-error-soft: rgba(196, 43, 28, 0.1);
+  --c-track: rgba(118, 128, 122, 0.16);
+  --c-overlay: rgba(10, 14, 12, 0.32);
+  --c-snack-bg: rgba(28, 32, 30, 0.86);
   --c-snack-text: #ffffff;
   --c-snack-action: #8fe3c5;
+
+  /* Vidro */
+  --glass-blur: saturate(1.6) blur(22px);
 
   /* Espaçamento (escala 4) */
   --s-1: 4px;
@@ -45,48 +58,95 @@
   --s-6: 24px;
   --s-8: 32px;
 
-  /* Raios */
-  --r-card: 16px;
-  --r-button: 14px;
+  /* Raios: cartões grandes e botões em cápsula, como no iOS 26 */
+  --r-card: 24px;
+  --r-button: 999px;
+  --r-field: 14px;
   --r-pill: 999px;
+  --r-sheet: 32px;
 
-  /* Sombra mínima */
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  /* Sombra: só um véu para o cartão descolar do fundo */
+  --shadow: 0 1px 2px rgba(15, 20, 18, 0.04), 0 8px 24px rgba(15, 20, 18, 0.05);
 
   /* Tipografia: pilha do sistema, sem fonte externa */
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', Roboto, 'Segoe UI', system-ui,
     sans-serif;
+  --font-rounded: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --text-scale: 1.08; /* Normal; ajustado por [data-text-size] */
   --fs-12: calc(12px * var(--text-scale));
   --fs-14: calc(14px * var(--text-scale));
   --fs-16: calc(16px * var(--text-scale));
   --fs-20: calc(20px * var(--text-scale));
   --fs-28: calc(28px * var(--text-scale));
+  --fs-34: calc(32px * var(--text-scale));
   --fs-40: calc(40px * var(--text-scale));
   --fw-regular: 400;
   --fw-medium: 500;
   --fw-semibold: 600;
+  --fw-bold: 700;
   --lh: 1.4;
 
   /* Alvos e áreas */
   --tap: 48px;
-  --nav-h: 56px;
-  --sheet-h: 85dvh;
+  --nav-h: 64px;
+  --sheet-h: 88dvh;
   --ring-size: 220px;
   --ring-stroke: 18px;
   --bar-h: 8px;
   --icon: 24px;
 
-  /* Movimento */
+  /* Movimento: molas curtas, como as do iOS */
   --dur-fast: 150ms;
-  --dur: 250ms;
-  --ease: ease-out;
+  --dur: 320ms;
+  --ease: cubic-bezier(0.2, 0.9, 0.25, 1);
 
   /* Camadas */
   --z-nav: 10;
   --z-banner: 20;
   --z-sheet: 30;
   --z-snack: 40;
+}
+
+/* Escuro: segue o iPhone (e o C.A.I.). */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --c-bg: #090c0b;
+    --c-bg-glow-1: rgba(63, 196, 154, 0.12);
+    --c-bg-glow-2: rgba(30, 90, 70, 0.22);
+    --c-card: rgba(32, 37, 35, 0.66);
+    --c-card-solid: #1a1f1d;
+    --c-sheet: rgba(24, 28, 26, 0.94);
+    --c-fill: rgba(150, 165, 158, 0.16);
+    --c-fill-press: rgba(150, 165, 158, 0.26);
+    --c-thumb: #5b625f;
+    --c-border: rgba(255, 255, 255, 0.07);
+    --c-separator: rgba(255, 255, 255, 0.09);
+    --c-text: #f1f5f3;
+    --c-text-2: #a1aba6;
+    --c-text-3: #6d7772;
+
+    --c-accent: #3fc49a;
+    --c-accent-soft: rgba(63, 196, 154, 0.16);
+    --c-accent-press: #5fd6ae;
+    --c-on-accent: #04140e;
+
+    --c-protein: #6f97ff;
+    --c-carb: #f2a640;
+    --c-fat: #bb8cff;
+    --c-fiber: #8aa4b4;
+    --c-water: #5bbbe6;
+
+    --c-warn: #f0a04b;
+    --c-warn-soft: rgba(240, 160, 75, 0.14);
+    --c-error: #ff6b5e;
+    --c-error-soft: rgba(255, 107, 94, 0.14);
+    --c-track: rgba(150, 165, 158, 0.18);
+    --c-overlay: rgba(0, 0, 0, 0.5);
+    --c-snack-bg: rgba(52, 58, 55, 0.9);
+    --c-snack-action: #7fe0bd;
+
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  }
 }
 
 html[data-text-size='small'] {

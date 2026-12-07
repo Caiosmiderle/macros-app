@@ -50,8 +50,8 @@ export default defineConfig({
         scope: BASE,
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#F6F8F7',
-        theme_color: '#F6F8F7',
+        background_color: '#F2F6F3',
+        theme_color: '#F2F6F3',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
